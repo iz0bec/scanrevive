@@ -4,13 +4,13 @@
     "linux": {
       "deb": {
         "depends": ["tesseract-ocr"],
-        "files": { "/usr/lib/udev/rules.d/60-usb-scanners.rules": "drivers/linux/60-usb-scanners.rules" },
+        "files": { "/usr/lib/udev/rules.d/60-scanrevive.rules": "drivers/linux/60-scanrevive.rules" },
         "postInstallScript": "drivers/linux/postinst.sh",
         "postRemoveScript": "drivers/linux/postrm.sh"
       },
       "rpm": {
         "depends": ["tesseract"],
-        "files": { "/usr/lib/udev/rules.d/60-usb-scanners.rules": "drivers/linux/60-usb-scanners.rules" },
+        "files": { "/usr/lib/udev/rules.d/60-scanrevive.rules": "drivers/linux/60-scanrevive.rules" },
         "postInstallScript": "drivers/linux/postinst.sh",
         "postRemoveScript": "drivers/linux/postrm.sh"
       }

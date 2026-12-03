@@ -383,7 +383,7 @@ mod internal {
         Ok(out_vec)
     }
 
-    /// PATCH (USB-scanners): elenco dei formati saltando quelli con codifica
+    /// PATCH (ScanRevive): elenco dei formati saltando quelli con codifica
     /// sconosciuta, invece di rendere inutilizzabile l'intera fotocamera.
     fn known_formats(data: *mut Object) -> Vec<AVCaptureDeviceFormat> {
         let length = unsafe { NSArray::count(data) };
@@ -411,7 +411,7 @@ mod internal {
             | kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
             | kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange => Some(FrameFormat::YUYV),
             kCMPixelFormat_24RGB => Some(FrameFormat::RAWRGB),
-            // PATCH (USB-scanners): formati non compressi che AVFoundation sa
+            // PATCH (ScanRevive): formati non compressi che AVFoundation sa
             // convertire nel formato di uscita richiesto (setVideoSettings),
             // come già avviene per 420v/420f. Es. OBS Virtual Camera = 'BGRA'.
             0x4247_5241 /* 'BGRA' */ | 0x0000_0020 /* 32ARGB */ | 0x3276_7579 /* '2vuy' */ => {
@@ -1043,7 +1043,7 @@ mod internal {
         // thank you ffmpeg
         pub fn set_all(&mut self, descriptor: CameraFormat) -> Result<(), NokhwaError> {
             if let Err(lock_err) = self.lock() {
-                // PATCH (USB-scanners): alcune fotocamere (es. iPhone via
+                // PATCH (ScanRevive): alcune fotocamere (es. iPhone via
                 // Continuity, errore -11817) sono bloccate da un processo di
                 // sistema e non accettano configurazioni. Se il formato chiesto
                 // è già quello attivo non serve cambiare nulla.
@@ -1068,7 +1068,7 @@ mod internal {
                 if dimensions.height == descriptor.resolution().height() as i32
                     && dimensions.width == descriptor.resolution().width() as i32
                 {
-                    // PATCH (USB-scanners): formato e intervallo di fps devono
+                    // PATCH (ScanRevive): formato e intervallo di fps devono
                     // venire dallo STESSO AVCaptureDeviceFormat. L'originale
                     // sovrascriveva il formato con l'ultimo della stessa
                     // risoluzione → NSInvalidArgumentException con camere che

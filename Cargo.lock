@@ -3298,26 +3298,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scan-app"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "image",
- "scan-backend-camera",
- "scan-backend-filmscan",
- "scan-backend-mock",
- "scan-core",
- "scan-escl",
- "scan-image",
- "scan-ocr",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
-]
-
-[[package]]
 name = "scan-backend-camera"
 version = "0.1.0"
 dependencies = [
@@ -3403,6 +3383,26 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "nusb",
+]
+
+[[package]]
+name = "scanrevive"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "image",
+ "scan-backend-camera",
+ "scan-backend-filmscan",
+ "scan-backend-mock",
+ "scan-core",
+ "scan-escl",
+ "scan-image",
+ "scan-ocr",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
 ]
 
 [[package]]

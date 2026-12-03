@@ -10,13 +10,13 @@ La document camera è UVC standard e non richiede nulla su nessun sistema.
 | Sistema | Pacchetto | Cosa fa l'installatore per lo scanner |
 |---|---|---|
 | macOS (Apple Silicon e Intel) | `.dmg` universale | Niente: macOS consente già l'accesso libusb ai dispositivi vendor-specific. |
-| Windows 10/11 (x64) | `Scanner_x.y.z_x64-setup.exe` (NSIS) | Associa il driver **WinUSB** di Microsoft allo scanner (`drivers/windows/`). |
-| Linux | `.deb`, `.rpm` | Installa la regola **udev** `60-usb-scanners.rules` e la ricarica. |
+| Windows 10/11 (x64) | `ScanRevive_x.y.z_x64-setup.exe` (NSIS) | Associa il driver **WinUSB** di Microsoft allo scanner (`drivers/windows/`). |
+| Linux | `.deb`, `.rpm` | Installa la regola **udev** `60-scanrevive.rules` e la ricarica. |
 | Linux | `.AppImage` | Niente (non può scrivere in `/etc`): regola udev da copiare a mano. |
 
 ## macOS
 
-Apri il `.dmg` e trascina **Scanner** in Applicazioni. L'app è firmata in modo
+Apri il `.dmg` e trascina **ScanRevive** in Applicazioni. L'app è firmata in modo
 *ad hoc* (non con un certificato Apple Developer), quindi al primo avvio
 macOS la blocca: tasto destro sull'app → **Apri** → **Apri**. Alla prima
 anteprima macOS chiede il permesso per la fotocamera (document camera).
@@ -56,7 +56,7 @@ staccato automaticamente dall'app quando apre lo scanner.
 Con l'AppImage:
 
 ```sh
-sudo cp 60-usb-scanners.rules /etc/udev/rules.d/
+sudo cp 60-scanrevive.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
@@ -68,7 +68,7 @@ Tesseract va installato a parte (Homebrew, installatore UB-Mannheim).
 Su macOS, mentre l'app è aperta e lo scanner di diapositive è collegato,
 l'app lo presenta al sistema come scanner **AirScan (eSCL)**: Acquisizione
 Immagine, Anteprima (File → Importa da scanner) e le altre app che usano gli
-scanner di macOS lo vedono come "Scanner diapositive (Scanner)".
+scanner di macOS lo vedono come "Scanner diapositive (ScanRevive)".
 
 - Non serve né un driver né la firma Apple: è il meccanismo con cui macOS
   trova gli scanner di rete.

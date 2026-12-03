@@ -34,7 +34,7 @@ fn err(e: impl std::fmt::Display) -> ScanError {
 fn access_hint() -> &'static str {
     if cfg!(target_os = "linux") {
         "permesso negato: manca la regola udev. Reinstalla il pacchetto dell'app \
-         oppure copia drivers/linux/60-usb-scanners.rules in /etc/udev/rules.d/ e ricollega lo scanner"
+         oppure copia drivers/linux/60-scanrevive.rules in /etc/udev/rules.d/ e ricollega lo scanner"
     } else if cfg!(target_os = "windows") {
         "driver WinUSB non installato per lo scanner. Reinstalla l'app \
          (il programma di installazione lo associa) e ricollega lo scanner"

@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; Associa il driver WinUSB di Windows (incluso nel sistema, firmato Microsoft)
-; allo scanner di diapositive Irradio Filmscan (OV534 + OV5621), così l'app
-; Scanner puo' parlargli tramite libusb. Nessun file .sys proprio.
+; allo scanner di diapositive Irradio Filmscan (OV534 + OV5621), così
+; ScanRevive puo' parlargli tramite libusb. Nessun file .sys proprio.
 
 [Version]
 Signature   = "$Windows NT$"
@@ -36,5 +36,5 @@ AddReg = Dev_AddReg
 HKR,,DeviceInterfaceGUIDs,0x10000,"{3F1E1A0C-7B2D-4C55-9E0A-5C8D2B6F1A50}"
 
 [Strings]
-ProviderName = "USB Scanners"
+ProviderName = "ScanRevive"
 DeviceName   = "Scanner diapositive Irradio Filmscan (OV534)"

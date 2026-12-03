@@ -24,7 +24,7 @@ opt-level = 3
 opt-level = 3
 
 # Codifica JPEG dei fotogrammi di anteprima: anche questo codice generico viene compilato qui.
-[profile.dev.package.scan-app]
+[profile.dev.package.scanrevive]
 opt-level = 3
 
 # Correzione locale di un bug di nokhwa su macOS (vedi vendor/nokhwa-bindings-macos,

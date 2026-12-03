@@ -53,10 +53,10 @@ impl ScanProvider for FilmProvider {
         );
         let area = if p.orientation.rotate % 180 == 90 { (h, w) } else { (w, h) };
         ScannerInfo {
-            name: "Scanner diapositive (Scanner)".into(),
+            name: "Scanner diapositive (ScanRevive)".into(),
             make_and_model: "Irradio Filmscan OV5621".into(),
             manufacturer: "Irradio".into(),
-            uuid: scan_escl::stable_uuid("usb-scanners:05a9:1550"),
+            uuid: scan_escl::stable_uuid("scanrevive:05a9:1550"),
             area_inches: area,
             resolutions: vec![75, 150, 300, 600, 1200, dpi as u32],
         }

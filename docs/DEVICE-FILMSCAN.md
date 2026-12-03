@@ -105,7 +105,7 @@ scan capture --device diapositive --film color --rotate 90 --crop --dpi 1200 -o 
   annulla (⌘Z, fino a 5 passi) ed elimina.
 - **Scanner per le app di macOS**: con l'app aperta e lo scanner collegato,
   Acquisizione Immagine e Anteprima (File → Importa da scanner) vedono
-  "Scanner diapositive (Scanner)". Vedi
+  "Scanner diapositive (ScanRevive)". Vedi
   [INSTALLAZIONE.md](INSTALLAZIONE.md#scanner-per-le-app-di-sistema).
 
 ## Da fare

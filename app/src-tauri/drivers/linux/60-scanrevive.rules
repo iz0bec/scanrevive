@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Regole udev dell'app Scanner: accesso diretto (libusb) allo scanner di
+# Regole udev di ScanRevive: accesso diretto (libusb) allo scanner di
 # diapositive per l'utente seduto alla postazione, senza sudo.
 #
 # Irradio Filmscan e cloni: ponte OmniVision OV534 + sensore OV5621.

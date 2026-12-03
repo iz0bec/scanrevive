@@ -13,12 +13,12 @@ param([switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
 $Marker  = 'USB\VID_05A9&PID_1550'
-$Subject = 'CN=USB Scanners - driver WinUSB locale'
+$Subject = 'CN=ScanRevive - driver WinUSB locale'
 
 function Remove-OurDrivers {
     Get-ChildItem "$env:windir\INF\oem*.inf" | Where-Object {
         (Select-String -Path $_.FullName -SimpleMatch $Marker -Quiet) -and
-        (Select-String -Path $_.FullName -SimpleMatch 'USB Scanners' -Quiet)
+        (Select-String -Path $_.FullName -SimpleMatch 'ScanRevive' -Quiet)
     } | ForEach-Object {
         Write-Output "Rimozione del pacchetto $($_.Name)"
         & pnputil.exe /delete-driver $_.Name /uninstall /force | Out-Null
@@ -34,7 +34,7 @@ if ($Uninstall) {
 }
 
 # Pacchetto in una cartella temporanea: il catalogo deve coprire solo l'INF.
-$work = Join-Path $env:TEMP ("usb-scanners-driver-" + [guid]::NewGuid())
+$work = Join-Path $env:TEMP ("scanrevive-driver-" + [guid]::NewGuid())
 New-Item -ItemType Directory $work | Out-Null
 try {
     Copy-Item (Join-Path $PSScriptRoot 'filmscan-winusb.inf') $work

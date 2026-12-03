@@ -1,7 +1,12 @@
-# USB Scanners
+# ScanRevive
+
+Ridà vita agli scanner vecchi che non hanno più driver né supporto.
 
 App desktop multipiattaforma (Windows, Linux, macOS Apple Silicon/Intel) in
-Rust per la scansione di documenti con OCR e PDF ricercabile.
+Rust: driver propri in spazio utente (es. scanner per diapositive Irradio
+Filmscan), document camera UVC, elaborazione di pellicole e negativi, OCR e
+PDF ricercabile. Su macOS lo scanner diventa disponibile anche alle app di
+sistema (Acquisizione Immagine, Anteprima).
 
 - Architettura, backend scanner, OCR, UI: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Dispositivo di riferimento (document camera UVC): [docs/DEVICE.md](docs/DEVICE.md)

@@ -372,7 +372,7 @@
   <!-- barra superiore ─────────────────────────────────── -->
   <header data-tauri-drag-region>
     <div class="brand" data-tauri-drag-region>
-      <ScanLine size={16} strokeWidth={2.4} /> Scanner
+      <ScanLine size={16} strokeWidth={2.4} /> ScanRevive
     </div>
     <div class="device">
       <Camera size={15} />
