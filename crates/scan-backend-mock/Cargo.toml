@@ -1,0 +1,10 @@
+[package]
+name = "scan-backend-mock"
+description = "Scanner finto: genera pagine sintetiche per sviluppare UI e pipeline senza hardware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+scan-core.workspace = true
+image.workspace = true

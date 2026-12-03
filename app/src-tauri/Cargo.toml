@@ -1,0 +1,27 @@
+[package]
+name = "scan-app"
+description = "Applicazione desktop (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "scan_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde.workspace = true
+serde_json = "1"
+base64 = "0.22"
+image.workspace = true
+scan-core.workspace = true
+scan-backend-camera = { path = "../../crates/scan-backend-camera" }
+scan-backend-mock = { path = "../../crates/scan-backend-mock" }
+scan-backend-filmscan = { path = "../../crates/scan-backend-filmscan" }
+scan-image = { path = "../../crates/scan-image" }
+scan-ocr = { path = "../../crates/scan-ocr" }

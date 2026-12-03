@@ -1,0 +1,13 @@
+[package]
+name = "scan-image"
+description = "Post-elaborazione: ritaglio automatico, tipo di pellicola, orientamento, ricampionamento"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+image.workspace = true
+serde.workspace = true
+# Encoder diretti: servono per scrivere la risoluzione (dpi) nei metadati.
+tiff = { version = "0.11", default-features = false, features = ["lzw"] }
+png = "0.18"

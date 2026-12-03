@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "app/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+scan-core = { path = "crates/scan-core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+
+# La conversione colore di fotogrammi da 14 MP è troppo lenta senza ottimizzazioni:
+# le dipendenze si compilano ottimizzate anche in debug.
+[profile.dev.package."*"]
+opt-level = 3
+
+# La conversione YUYV→RGB di nokhwa è generica e viene compilata qui.
+[profile.dev.package.scan-backend-camera]
+opt-level = 3
+
+# Codifica JPEG dei fotogrammi di anteprima: anche questo codice generico viene compilato qui.
+[profile.dev.package.scan-app]
+opt-level = 3
+
+# Correzione locale di un bug di nokhwa su macOS (vedi vendor/nokhwa-bindings-macos,
+# commento "PATCH"). Da rimuovere quando sarà corretto a monte o con il backend
+# AVFoundation nativo.
+[patch.crates-io]
+nokhwa-bindings-macos = { path = "vendor/nokhwa-bindings-macos" }
+
+# Demosaicing e assemblaggio fotogrammi: troppo lenti senza ottimizzazioni.
+[profile.dev.package.scan-backend-filmscan]
+opt-level = 3
+
+[profile.dev.package.scan-image]
+opt-level = 3

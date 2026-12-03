@@ -1,0 +1,21 @@
+[package]
+name = "scan-cli"
+description = "Riga di comando: elenca dispositivi, acquisisce, esegue OCR"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "scan"
+path = "src/main.rs"
+
+[dependencies]
+scan-core.workspace = true
+scan-backend-mock = { path = "../scan-backend-mock" }
+scan-backend-camera = { path = "../scan-backend-camera" }
+scan-backend-filmscan = { path = "../scan-backend-filmscan" }
+scan-ocr = { path = "../scan-ocr" }
+scan-image = { path = "../scan-image" }
+image.workspace = true
+anyhow.workspace = true
+clap = { version = "4", features = ["derive"] }

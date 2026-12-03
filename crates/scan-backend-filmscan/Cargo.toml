@@ -1,0 +1,12 @@
+[package]
+name = "scan-backend-filmscan"
+description = "Driver in spazio utente per scanner di pellicola/diapositive con bridge OmniVision OV534 + sensore OV5621 (05a9:1550: Irradio Filmscan, VEHO e simili)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+scan-core.workspace = true
+image.workspace = true
+rusb = { version = "0.9", features = ["vendored"] }
+libc = "0.2"
