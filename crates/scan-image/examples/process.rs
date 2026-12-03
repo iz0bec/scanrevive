@@ -14,7 +14,7 @@ fn main() {
     let target = a.get(6).and_then(|s| s.parse().ok());
     println!("ritaglio rilevato: {:?}", detect_frame(&img));
     let t = std::time::Instant::now();
-    let p = Processing { film, orientation: Orientation { rotate, mirror: false }, auto_crop: true, target_dpi: target };
+    let p = Processing { film, orientation: Orientation { rotate, mirror: false }, auto_crop: true, target_dpi: target, crop: None };
     let (out, dpi) = process(img, dpi_in, &p);
     println!("{}x{} @ {dpi} dpi in {:.2}s", out.width(), out.height(), t.elapsed().as_secs_f32());
     out.to_rgb8().save(&a[2]).unwrap();

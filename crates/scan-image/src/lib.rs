@@ -41,6 +41,19 @@ pub struct Processing {
     pub auto_crop: bool,
     /// dpi di uscita; `None` = risoluzione piena.
     pub target_dpi: Option<u32>,
+    /// Ritaglio fisso scelto sull'anteprima, applicato a ogni scatto dopo
+    /// orientamento e ritaglio automatico.
+    #[serde(default)]
+    pub crop: Option<NormRect>,
+}
+
+/// Rettangolo normalizzato (0..1) rispetto all'immagine.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct NormRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,10 +74,23 @@ pub fn process(img: DynamicImage, dpi: u32, p: &Processing) -> (DynamicImage, u3
     }
     img = apply_film(img, p.film);
     img = orient(img, p.orientation);
+    if let Some(c) = p.crop {
+        img = crop_normalized(&img, c.x, c.y, c.w, c.h);
+    }
     match p.target_dpi {
         Some(t) if t > 0 && t < dpi => (resample(&img, dpi, t), t),
         _ => (img, dpi),
     }
+}
+
+/// Elaborazione senza ritaglio: l'immagine resta il fotogramma intero del
+/// sensore (orientato), con colori calcolati sul fotogramma riconosciuto.
+/// Serve quando chi riceve l'immagine conosce già l'area fisica
+/// (scansioni eSCL: la geometria deve restare quella dichiarata).
+pub fn process_full_frame(img: DynamicImage, p: &Processing) -> DynamicImage {
+    let reference = if p.auto_crop { detect_frame(&img) } else { None };
+    let img = apply_film_ref(img, p.film, reference);
+    orient(img, p.orientation)
 }
 
 // ───────────────────────────── orientamento ─────────────────────────────
@@ -129,23 +155,37 @@ fn stretch_lut(lo: u8, hi: u8) -> [u8; 256] {
 }
 
 pub fn apply_film(img: DynamicImage, film: FilmType) -> DynamicImage {
+    apply_film_ref(img, film, None)
+}
+
+/// Come [`apply_film`], ma i livelli si calcolano solo dentro `reference`
+/// (il fotogramma) e si applicano a tutta l'immagine: così il telaietto
+/// attorno non altera i colori della foto.
+pub fn apply_film_ref(img: DynamicImage, film: FilmType, reference: Option<Rect>) -> DynamicImage {
     match film {
         FilmType::None => img,
-        FilmType::Positive => DynamicImage::ImageRgb8(positive(img.into_rgb8())),
-        FilmType::ColorNegative => DynamicImage::ImageRgb8(color_negative(img.into_rgb8())),
-        FilmType::BwNegative => DynamicImage::ImageLuma8(bw_negative(img.into_luma8())),
+        FilmType::Positive => DynamicImage::ImageRgb8(positive(img.into_rgb8(), reference)),
+        FilmType::ColorNegative => DynamicImage::ImageRgb8(color_negative(img.into_rgb8(), reference)),
+        FilmType::BwNegative => DynamicImage::ImageLuma8(bw_negative(img.into_luma8(), reference)),
     }
+}
+
+fn inside(r: Option<Rect>, x: u32, y: u32) -> bool {
+    r.is_none_or(|r| x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)
 }
 
 /// Negativo colore: inversione e poi livelli separati per canale. Allargare
 /// ogni canale tra i suoi percentili 0,5% e 99,5% neutralizza la maschera
 /// arancione e la dominante della base.
-fn color_negative(mut img: RgbImage) -> RgbImage {
+fn color_negative(mut img: RgbImage, reference: Option<Rect>) -> RgbImage {
     let mut hist = [[0u64; 256]; 3];
-    for p in img.pixels_mut() {
+    for (x, y, p) in img.enumerate_pixels_mut() {
+        let count = inside(reference, x, y);
         for c in 0..3 {
             p.0[c] = 255 - p.0[c];
-            hist[c][p.0[c] as usize] += 1;
+            if count {
+                hist[c][p.0[c] as usize] += 1;
+            }
         }
     }
     let luts: Vec<[u8; 256]> = (0..3)
@@ -164,11 +204,13 @@ fn color_negative(mut img: RgbImage) -> RgbImage {
 
 /// Diapositiva: livelli sulla luminanza, con la stessa curva su tutti i
 /// canali per non alterare i colori originali.
-fn positive(mut img: RgbImage) -> RgbImage {
+fn positive(mut img: RgbImage, reference: Option<Rect>) -> RgbImage {
     let mut hist = [0u64; 256];
-    for p in img.pixels() {
-        let [r, g, b] = p.0;
-        hist[((r as u32 * 77 + g as u32 * 150 + b as u32 * 29) >> 8) as usize] += 1;
+    for (x, y, p) in img.enumerate_pixels() {
+        if inside(reference, x, y) {
+            let [r, g, b] = p.0;
+            hist[((r as u32 * 77 + g as u32 * 150 + b as u32 * 29) >> 8) as usize] += 1;
+        }
     }
     let (lo, hi) = percentiles(&hist, 0.001, 0.999);
     let lut = stretch_lut(lo, hi);
@@ -180,11 +222,13 @@ fn positive(mut img: RgbImage) -> RgbImage {
     img
 }
 
-fn bw_negative(mut img: GrayImage) -> GrayImage {
+fn bw_negative(mut img: GrayImage, reference: Option<Rect>) -> GrayImage {
     let mut hist = [0u64; 256];
-    for p in img.pixels_mut() {
+    for (x, y, p) in img.enumerate_pixels_mut() {
         p.0[0] = 255 - p.0[0];
-        hist[p.0[0] as usize] += 1;
+        if inside(reference, x, y) {
+            hist[p.0[0] as usize] += 1;
+        }
     }
     let (lo, hi) = percentiles(&hist, 0.005, 0.995);
     let lut = stretch_lut(lo, hi);
@@ -248,6 +292,18 @@ fn widest_bright_run(profile: &[f32]) -> Option<(usize, usize)> {
 /// Trova il fotogramma utile, escludendo telaietto e porzioni scure ai
 /// bordi. Lavora su una copia ridotta per essere veloce anche a piena
 /// risoluzione. Restituisce `None` se non c'è niente da ritagliare.
+/// Ritaglio manuale con rettangolo normalizzato (0..1). Il risultato è sempre
+/// dentro l'immagine e largo/alto almeno 1 pixel.
+pub fn crop_normalized(img: &DynamicImage, x: f64, y: f64, w: f64, h: f64) -> DynamicImage {
+    let (iw, ih) = (img.width(), img.height());
+    let px = |v: f64, n: u32| (v.clamp(0.0, 1.0) * n as f64).round() as u32;
+    let x0 = px(x, iw).min(iw - 1);
+    let y0 = px(y, ih).min(ih - 1);
+    let x1 = px(x + w, iw).clamp(x0 + 1, iw);
+    let y1 = px(y + h, ih).clamp(y0 + 1, ih);
+    img.crop_imm(x0, y0, x1 - x0, y1 - y0)
+}
+
 pub fn detect_frame(img: &DynamicImage) -> Option<Rect> {
     let (w, h) = img.dimensions();
     let scale = (w.max(h) / 512).max(1);
@@ -280,6 +336,32 @@ pub fn detect_frame(img: &DynamicImage) -> Option<Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_crop_applies_after_orientation() {
+        let img = DynamicImage::ImageRgb8(image::RgbImage::new(400, 200));
+        let p = Processing {
+            orientation: Orientation { rotate: 90, mirror: false },
+            crop: Some(NormRect { x: 0.0, y: 0.5, w: 1.0, h: 0.5 }),
+            ..Default::default()
+        };
+        let (out, _) = process(img, 300, &p);
+        // ruotata: 200x400, poi metà inferiore: 200x200
+        assert_eq!((out.width(), out.height()), (200, 200));
+    }
+
+    #[test]
+    fn crop_normalized_stays_inside() {
+        let img = DynamicImage::ImageRgb8(image::RgbImage::new(1000, 600));
+        let c = crop_normalized(&img, 0.1, 0.25, 0.5, 0.5);
+        assert_eq!((c.width(), c.height()), (500, 300));
+        // fuori dai bordi: limitato all'immagine
+        let c = crop_normalized(&img, 0.9, 0.9, 0.5, 0.5);
+        assert_eq!((c.width(), c.height()), (100, 60));
+        // degenere: almeno 1 pixel
+        let c = crop_normalized(&img, 1.0, 1.0, 0.0, 0.0);
+        assert_eq!((c.width(), c.height()), (1, 1));
+    }
     use image::{Rgb, RgbImage};
 
     #[test]
@@ -310,7 +392,7 @@ mod tests {
         // Negativo di un grigio neutro: base arancione (alto R, medio G, basso B)
         // più una zona "esposta" più densa.
         let img = RgbImage::from_fn(100, 100, |x, _| if x < 50 { Rgb([230, 150, 90]) } else { Rgb([130, 70, 30]) });
-        let out = color_negative(img);
+        let out = color_negative(img, None);
         let a = out.get_pixel(10, 10).0;
         let b = out.get_pixel(90, 10).0;
         // dopo la conversione entrambe le zone devono essere neutre (r ≈ g ≈ b)

@@ -7,6 +7,7 @@ Rust per la scansione di documenti con OCR e PDF ricercabile.
 - Dispositivo di riferimento (document camera UVC): [docs/DEVICE.md](docs/DEVICE.md)
 - Scanner per diapositive Irradio Filmscan (driver USB nostro): [docs/DEVICE-FILMSCAN.md](docs/DEVICE-FILMSCAN.md)
 - Checklist per nuovi dispositivi: [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md)
+- Installatori, driver per sistema e compilazione: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)
 
 Licenza: **GPL-3.0-or-later** (vedi [LICENSE](LICENSE)). Il driver per lo
 scanner di diapositive deriva dal driver Linux `gspca/ov534_9`

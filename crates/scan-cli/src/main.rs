@@ -102,6 +102,7 @@ impl ProcArgs {
             orientation: scan_image::Orientation { rotate: self.rotate % 360, mirror: self.mirror },
             auto_crop: self.crop,
             target_dpi: self.dpi,
+            crop: None,
         })
     }
 }
@@ -147,7 +148,7 @@ fn pick_device(backend: &dyn ScannerBackend, wanted: Option<&str>) -> Result<Dev
     let found = match wanted {
         Some(w) => {
             let w = w.to_lowercase();
-            devs.into_iter().find(|d| d.id == w || d.name.to_lowercase().contains(&w))
+            devs.into_iter().find(|d| d.id.eq_ignore_ascii_case(&w) || d.name.to_lowercase().contains(&w))
         }
         // list_devices mette le document camera per prime
         None => devs.into_iter().find(|d| looks_like_document_camera(&d.name) || d.backend == BackendKind::Mock),

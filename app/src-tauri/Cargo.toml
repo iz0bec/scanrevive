@@ -24,4 +24,5 @@ scan-backend-camera = { path = "../../crates/scan-backend-camera" }
 scan-backend-mock = { path = "../../crates/scan-backend-mock" }
 scan-backend-filmscan = { path = "../../crates/scan-backend-filmscan" }
 scan-image = { path = "../../crates/scan-image" }
+scan-escl = { path = "../../crates/scan-escl" }
 scan-ocr = { path = "../../crates/scan-ocr" }

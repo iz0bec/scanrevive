@@ -1,0 +1,40 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Associa il driver WinUSB di Windows (incluso nel sistema, firmato Microsoft)
+; allo scanner di diapositive Irradio Filmscan (OV534 + OV5621), così l'app
+; Scanner puo' parlargli tramite libusb. Nessun file .sys proprio.
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGuid   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider    = %ProviderName%
+DriverVer   = 12/03/2026,1.0.0.0
+CatalogFile = filmscan-winusb.cat
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = Devices, NTamd64, NTarm64
+
+[Devices.NTamd64]
+%DeviceName% = USB_Install, USB\VID_05A9&PID_1550
+
+[Devices.NTarm64]
+%DeviceName% = USB_Install, USB\VID_05A9&PID_1550
+
+[USB_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[USB_Install.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[USB_Install.HW]
+AddReg = Dev_AddReg
+
+[Dev_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{3F1E1A0C-7B2D-4C55-9E0A-5C8D2B6F1A50}"
+
+[Strings]
+ProviderName = "USB Scanners"
+DeviceName   = "Scanner diapositive Irradio Filmscan (OV534)"

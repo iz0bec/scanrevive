@@ -1,0 +1,17 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "resources": {
+      "drivers/windows/filmscan-winusb.inf": "drivers/filmscan-winusb.inf",
+      "drivers/windows/install-driver.ps1": "drivers/install-driver.ps1"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "installerHooks": "drivers/windows/hooks.nsh",
+        "languages": ["Italian", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

@@ -18,9 +18,10 @@ use rusb::{GlobalContext, UsbContext};
 use scan_core::*;
 
 use crate::iso::IsoStream;
-use crate::ov534::{ALT_STREAMING, EP_VIDEO, FRAME_BYTES, HEIGHT, INTERFACE, Ov534, PID, VID, WIDTH};
+use crate::ov534::{ALT_STREAMING, EP_VIDEO, FRAME_BYTES, INTERFACE, Ov534, PID, VID};
 
 pub use crate::frame::Stats;
+pub use crate::ov534::{HEIGHT, WIDTH};
 
 const BACKEND: &str = "filmscan";
 
@@ -28,9 +29,28 @@ fn err(e: impl std::fmt::Display) -> ScanError {
     ScanError::Backend { backend: BACKEND, message: e.to_string() }
 }
 
+/// Spiegazione per l'utente quando il sistema non concede l'accesso allo
+/// scanner: di solito manca il componente installato dall'installatore.
+fn access_hint() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "permesso negato: manca la regola udev. Reinstalla il pacchetto dell'app \
+         oppure copia drivers/linux/60-usb-scanners.rules in /etc/udev/rules.d/ e ricollega lo scanner"
+    } else if cfg!(target_os = "windows") {
+        "driver WinUSB non installato per lo scanner. Reinstalla l'app \
+         (il programma di installazione lo associa) e ricollega lo scanner"
+    } else {
+        "accesso allo scanner negato dal sistema"
+    }
+}
+
 fn usb_err(e: rusb::Error) -> ScanError {
     match e {
-        rusb::Error::Busy | rusb::Error::Access => ScanError::Busy,
+        rusb::Error::Access => ScanError::Backend { backend: "filmscan", message: access_hint().into() },
+        // Windows senza WinUSB: libusb non sa aprire il dispositivo.
+        rusb::Error::NotSupported | rusb::Error::NotFound if cfg!(target_os = "windows") => {
+            ScanError::Backend { backend: "filmscan", message: access_hint().into() }
+        }
+        rusb::Error::Busy => ScanError::Busy,
         rusb::Error::NoDevice => ScanError::NotFound("scanner scollegato".into()),
         other => err(other),
     }

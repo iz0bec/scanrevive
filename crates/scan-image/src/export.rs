@@ -3,8 +3,7 @@
 //! scritta nei metadati: così stampa e fotoritocco conoscono le dimensioni
 //! fisiche reali (per esempio una diapositiva a 1829 dpi misura 36 mm).
 
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 
 use image::DynamicImage;
@@ -47,8 +46,23 @@ fn e(x: impl std::fmt::Display) -> ExportError {
     ExportError(x.to_string())
 }
 
+impl ImageFormat {
+    pub fn mime(self) -> &'static str {
+        match self {
+            ImageFormat::Tiff => "image/tiff",
+            ImageFormat::Jpeg => "image/jpeg",
+            ImageFormat::Png => "image/png",
+        }
+    }
+}
+
 pub fn save(img: &DynamicImage, dpi: u32, format: ImageFormat, path: &Path) -> Result<(), ExportError> {
-    let mut w = BufWriter::new(File::create(path).map_err(e)?);
+    std::fs::write(path, encode(img, dpi, format)?).map_err(e)
+}
+
+/// Codifica in memoria, con i dpi nei metadati.
+pub fn encode(img: &DynamicImage, dpi: u32, format: ImageFormat) -> Result<Vec<u8>, ExportError> {
+    let mut w = Cursor::new(Vec::new());
     let gray = matches!(img, DynamicImage::ImageLuma8(_));
     match format {
         ImageFormat::Jpeg => {
@@ -95,7 +109,7 @@ pub fn save(img: &DynamicImage, dpi: u32, format: ImageFormat, path: &Path) -> R
         }
     }
     w.flush().map_err(e)?;
-    Ok(())
+    Ok(w.into_inner())
 }
 
 /// Primo nome libero del tipo `base_001.ext`, `base_002.ext`, … in `dir`.

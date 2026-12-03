@@ -1,0 +1,12 @@
+[package]
+name = "scan-escl"
+description = "Server eSCL (AirScan) locale: rende uno scanner dell'app visibile alle app di sistema (Acquisizione Immagine, Anteprima)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+image.workspace = true
+scan-core.workspace = true
+scan-image = { path = "../scan-image" }
+tiny_http = "0.12"

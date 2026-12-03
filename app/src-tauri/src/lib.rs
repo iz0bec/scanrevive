@@ -1,6 +1,8 @@
 //! Strato Tauri: comandi invocati dall'interfaccia. Tutta la logica vera sta
 //! nei crate `scan-*`; qui si gestiscono solo stato, thread e serializzazione.
 
+mod escl;
+
 use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -34,6 +36,23 @@ struct StoredPage {
     image: DynamicImage,
     dpi: u32,
     text: Option<String>,
+    /// Versioni precedenti per "Annulla" (ritaglio, rotazione), dalla più vecchia.
+    history: Vec<DynamicImage>,
+}
+
+/// Quante modifiche si possono annullare per pagina. Una foto a piena
+/// risoluzione occupa circa 13 MB.
+const HISTORY_LIMIT: usize = 5;
+
+impl StoredPage {
+    fn edit(&mut self, new_image: DynamicImage) {
+        let old = std::mem::replace(&mut self.image, new_image);
+        self.history.push(old);
+        if self.history.len() > HISTORY_LIMIT {
+            self.history.remove(0);
+        }
+        self.text = None;
+    }
 }
 
 struct Preview {
@@ -52,6 +71,9 @@ struct AppState {
     /// Elaborazione corrente: letta a ogni fotogramma di anteprima e a ogni scatto.
     processing: Arc<Mutex<Processing>>,
     snapshot: SnapshotRequest,
+    /// Elaborazione della pellicola, anche quando nell'interfaccia è scelto
+    /// un altro dispositivo: serve alle scansioni chieste da macOS.
+    film_processing: Mutex<Option<Processing>>,
     pages: Mutex<Vec<StoredPage>>,
     next_id: AtomicU32,
 }
@@ -128,9 +150,15 @@ fn set_processing(processing: Processing, state: State<'_, AppState>) {
     *state.processing.lock().unwrap() = processing;
 }
 
+#[tauri::command]
+fn set_film_processing(processing: Processing, state: State<'_, AppState>) {
+    *state.film_processing.lock().unwrap() = Some(processing);
+}
+
 /// Elaborazione per l'anteprima: stessa catena dello scatto, ma senza ricampionamento.
 fn preview_process(img: DynamicImage, proc_: &Arc<Mutex<Processing>>) -> DynamicImage {
-    let p = Processing { target_dpi: None, ..*proc_.lock().unwrap() };
+    // L'anteprima resta intera: il ritaglio fisso si vede come riquadro sopra.
+    let p = Processing { target_dpi: None, crop: None, ..*proc_.lock().unwrap() };
     scan_image::process(img, 0, &p).0
 }
 
@@ -142,6 +170,15 @@ struct PreviewFrameMsg {
     width: u32,
     height: u32,
     luma: f32,
+    /// Messaggio d'errore quando l'anteprima non può partire o si interrompe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+impl PreviewFrameMsg {
+    fn error(e: impl std::fmt::Display) -> Self {
+        Self { data: String::new(), width: 0, height: 0, luma: 0.0, error: Some(e.to_string()) }
+    }
 }
 
 #[tauri::command]
@@ -164,6 +201,7 @@ fn start_preview(device_id: String, on_frame: Channel<PreviewFrameMsg>, state: S
                             width: p.image.width(),
                             height: p.image.height(),
                             luma: 200.0,
+                            error: None,
                         });
                     }
                 });
@@ -185,11 +223,13 @@ fn start_preview(device_id: String, on_frame: Channel<PreviewFrameMsg>, state: S
                         width: img.width(),
                         height: img.height(),
                         luma,
+                        error: None,
                     })
                     .is_ok()
             });
             if let Err(e) = r {
                 eprintln!("anteprima scanner diapositive terminata con errore: {e}");
+                let _ = on_frame.send(PreviewFrameMsg::error(e));
             }
             return;
         }
@@ -209,11 +249,13 @@ fn start_preview(device_id: String, on_frame: Channel<PreviewFrameMsg>, state: S
                     width: img.width(),
                     height: img.height(),
                     luma: f.luma,
+                    error: None,
                 })
                 .is_ok()
         });
         if let Err(e) = r {
             eprintln!("anteprima terminata con errore: {e}");
+            let _ = on_frame.send(PreviewFrameMsg::error(e));
         }
     });
     *state.preview.lock().unwrap() = Some(Preview { device_id: preview_device, cancel, thread });
@@ -236,12 +278,14 @@ struct PageMeta {
     height: u32,
     dpi: u32,
     has_text: bool,
+    can_undo: bool,
     /// Scatto preso dall'anteprima in corso: l'interfaccia non deve riavviarla.
     instant: bool,
 }
 
 fn meta(p: &StoredPage) -> PageMeta {
     PageMeta {
+        can_undo: !p.history.is_empty(),
         id: p.id,
         thumb: jpeg_base64(&p.image, 360, 80),
         width: p.image.width(),
@@ -263,18 +307,18 @@ struct CaptureRequest {
 /// fotogramma dalla sessione di anteprima già attiva, quindi niente
 /// reinizializzazione del sensore né attesa dell'esposizione.
 async fn capture_from_preview(state: &AppState, color_mode: ColorMode) -> CmdResult<Page> {
+    let snapshot = state.snapshot.clone();
+    spawn_blocking(move || snapshot_blocking(&snapshot, color_mode)).await.map_err(to_err)?
+}
+
+/// Prossimo fotogramma a piena risoluzione dall'anteprima dello scanner di pellicola.
+fn snapshot_blocking(snapshot: &SnapshotRequest, color_mode: ColorMode) -> CmdResult<Page> {
     let (tx, rx) = mpsc::channel();
-    *state.snapshot.lock().unwrap() = Some(tx);
-    let r = spawn_blocking(move || -> CmdResult<Page> {
-        let raw = rx
-            .recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "l'anteprima non ha fornito fotogrammi".to_string())?;
-        Ok(scan_backend_filmscan::raw_to_page(&raw, color_mode))
-    })
-    .await
-    .map_err(to_err)?;
-    state.snapshot.lock().unwrap().take();
-    r
+    *snapshot.lock().unwrap() = Some(tx);
+    let raw = rx.recv_timeout(Duration::from_secs(5));
+    snapshot.lock().unwrap().take();
+    let raw = raw.map_err(|_| "l'anteprima non ha fornito fotogrammi".to_string())?;
+    Ok(scan_backend_filmscan::raw_to_page(&raw, color_mode))
 }
 
 fn preview_running_for(state: &AppState, device_id: &str) -> bool {
@@ -309,27 +353,27 @@ async fn capture(req: CaptureRequest, state: State<'_, AppState>) -> CmdResult<P
 async fn capture_cold(req: CaptureRequest, state: &AppState) -> CmdResult<Page> {
     // Il dispositivo non può essere aperto due volte: prima si chiude l'anteprima.
     state.stop_preview();
-    spawn_blocking(move || -> CmdResult<Page> {
-        let (backend, source): (Box<dyn ScannerBackend>, Source) = if is_mock(&req.device_id) {
-            (Box::new(MockBackend), Source::Flatbed)
-        } else if is_filmscan(&req.device_id) {
-            (Box::new(FilmscanBackend), Source::Film)
-        } else {
-            (Box::new(CameraBackend::new()), Source::Camera)
-        };
-        let mut dev = backend.open(&req.device_id).map_err(to_err)?;
-        let settings = ScanSettings { source, color_mode: req.color_mode, ..Default::default() };
-        let mut page = None;
-        dev.scan(&settings, &CancelToken::default(), &mut |e| {
-            if let ScanEvent::PageDone(p) = e {
-                page = Some(p)
-            }
-        })
-        .map_err(to_err)?;
-        page.ok_or_else(|| "nessuna pagina acquisita".to_string())
+    spawn_blocking(move || scan_cold_blocking(&req.device_id, req.color_mode)).await.map_err(to_err)?
+}
+
+fn scan_cold_blocking(device_id: &str, color_mode: ColorMode) -> CmdResult<Page> {
+    let (backend, source): (Box<dyn ScannerBackend>, Source) = if is_mock(device_id) {
+        (Box::new(MockBackend), Source::Flatbed)
+    } else if is_filmscan(device_id) {
+        (Box::new(FilmscanBackend), Source::Film)
+    } else {
+        (Box::new(CameraBackend::new()), Source::Camera)
+    };
+    let mut dev = backend.open(device_id).map_err(to_err)?;
+    let settings = ScanSettings { source, color_mode, ..Default::default() };
+    let mut page = None;
+    dev.scan(&settings, &CancelToken::default(), &mut |e| {
+        if let ScanEvent::PageDone(p) = e {
+            page = Some(p)
+        }
     })
-    .await
-    .map_err(to_err)?
+    .map_err(to_err)?;
+    page.ok_or_else(|| "nessuna pagina acquisita".to_string())
 }
 
 async fn finish_capture(page: Page, state: &AppState) -> CmdResult<PageMeta> {
@@ -346,6 +390,7 @@ async fn finish_capture(page: Page, state: &AppState) -> CmdResult<PageMeta> {
         image: page.image,
         dpi: page.dpi,
         text: None,
+        history: Vec::new(),
     };
     let m = meta(&stored);
     state.pages.lock().unwrap().push(stored);
@@ -374,8 +419,38 @@ fn list_pages(state: State<'_, AppState>) -> Vec<PageMeta> {
 #[tauri::command]
 fn rotate_page(id: u32, clockwise: bool, state: State<'_, AppState>) -> CmdResult<PageMeta> {
     with_page(&state, id, |p| {
-        p.image = if clockwise { p.image.rotate90() } else { p.image.rotate270() };
-        p.text = None;
+        let rotated = if clockwise { p.image.rotate90() } else { p.image.rotate270() };
+        p.edit(rotated);
+        meta(p)
+    })
+}
+
+/// Rettangolo di ritaglio in coordinate normalizzate (0..1) rispetto all'immagine.
+#[derive(Deserialize)]
+struct NormRect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+#[tauri::command]
+fn crop_page(id: u32, rect: NormRect, state: State<'_, AppState>) -> CmdResult<PageMeta> {
+    with_page(&state, id, |p| {
+        let cropped = scan_image::crop_normalized(&p.image, rect.x, rect.y, rect.w, rect.h);
+        p.edit(cropped);
+        meta(p)
+    })
+}
+
+/// Annulla l'ultima modifica (ritaglio o rotazione).
+#[tauri::command]
+fn undo_page(id: u32, state: State<'_, AppState>) -> CmdResult<PageMeta> {
+    with_page(&state, id, |p| {
+        if let Some(prev) = p.history.pop() {
+            p.image = prev;
+            p.text = None;
+        }
         meta(p)
     })
 }
@@ -487,14 +562,21 @@ pub fn run() {
         })
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .setup(|app| {
+            escl::spawn_watcher(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             list_devices,
             set_processing,
+            set_film_processing,
             start_preview,
             stop_preview,
             capture,
             page_image,
             list_pages,
+            crop_page,
+            undo_page,
             rotate_page,
             delete_page,
             reorder_pages,

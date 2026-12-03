@@ -3,9 +3,10 @@
   import { open, save } from "@tauri-apps/plugin-dialog";
   import {
     Camera, Check, Copy, FileDown, FlipHorizontal2, LoaderCircle, RotateCcw, RotateCw,
-    ImageDown, ScanLine, Trash, Type, Video,
+    ArrowLeftRight, Crop, ImageDown, ScanLine, Trash, Type, Undo2, Video,
   } from "@lucide/svelte";
   import * as api from "./lib/api";
+  import CropBox, { type Rect } from "./lib/CropBox.svelte";
   import type {
     ColorMode, DeviceInfo, DeviceKind, FilmType, ImageFormat, PageMeta, PreviewFrame, Processing,
   } from "./lib/api";
@@ -29,7 +30,8 @@
   let autoOcr = $state(true);
   let imageFormat = $state<ImageFormat>((localStorage.getItem("imageFormat") as ImageFormat) ?? "tiff");
   $effect(() => localStorage.setItem("imageFormat", imageFormat));
-  let shutter = $state(false); // lampo visivo allo scatto
+  let shutter = $state(false);
+  let previewError = $state(""); // lampo visivo allo scatto
 
   let busy = $state<"" | "capture" | "export">("");
   let message = $state<{ kind: "info" | "ok" | "error"; text: string } | null>(null);
@@ -41,9 +43,9 @@
 
   // ── elaborazione: un insieme di impostazioni per tipo di dispositivo ──
   const DEFAULTS: Record<DeviceKind, Processing> = {
-    film: { film: "ColorNegative", orientation: { rotate: 90, mirror: false }, autoCrop: true, targetDpi: null },
-    camera: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: 300 },
-    mock: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: null },
+    film: { film: "ColorNegative", orientation: { rotate: 90, mirror: false }, autoCrop: true, targetDpi: null, crop: null },
+    camera: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: 300, crop: null },
+    mock: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: null, crop: null },
   };
   function loadProcessing(): Record<DeviceKind, Processing> {
     try {
@@ -59,6 +61,8 @@
   // Ogni modifica va subito al backend (vale anche per l'anteprima live) e viene ricordata.
   $effect(() => {
     api.setProcessing($state.snapshot(proc) as Processing);
+    // La pellicola serve anche alle scansioni chieste dalle app di sistema.
+    api.setFilmProcessing($state.snapshot(procByKind.film) as Processing);
     localStorage.setItem("processing", JSON.stringify($state.snapshot(procByKind)));
   });
 
@@ -100,7 +104,18 @@
       api.ocrLanguages().then((l) => (availableLangs = l)).catch(() => {});
     })();
     window.addEventListener("keydown", onKey);
+    // Scansioni chieste da altre app (Acquisizione Immagine, Anteprima…).
+    const unlisten = api.onSystemScan((e) => {
+      if (e.phase === "start") {
+        flash("info", "Scansione richiesta da un'altra app…");
+        return;
+      }
+      if (e.error) flash("error", `Scansione per un'altra app fallita: ${e.error}`);
+      else flash("ok", "Immagine inviata all'altra app");
+      if (e.restartPreview && liveView && deviceId) startLive(deviceId);
+    });
     return () => {
+      unlisten.then((f) => f());
       window.removeEventListener("keydown", onKey);
       api.stopPreview();
     };
@@ -114,11 +129,22 @@
     if (previewWanted) startLive(deviceId);
   });
 
+  let liveToken = 0; // scarta i fotogrammi di un'anteprima precedente
+
   async function startLive(id: string) {
+    const token = ++liveToken;
     lumaHistory = [];
     stable = false;
+    frame = null; // niente fotogramma del dispositivo precedente
+    previewError = "";
     try {
       await api.startPreview(id, (f) => {
+        if (token !== liveToken) return;
+        if (f.error) {
+          frame = null;
+          previewError = f.error;
+          return;
+        }
         frame = f;
         lumaHistory = [...lumaHistory.slice(-5), f.luma];
         stable =
@@ -160,6 +186,7 @@
   }
 
   async function select(id: number | null) {
+    crop = null;
     selectedId = id;
     selectedImage = null;
     if (id !== null) {
@@ -184,12 +211,67 @@
     }
   }
 
-  async function rotate(clockwise: boolean) {
-    if (!selected) return;
-    const updated = await api.rotatePage(selected.id, clockwise);
+  async function applyEdit(updated: PageMeta) {
     pages = pages.map((p) => (p.id === updated.id ? updated : p));
     delete texts[updated.id];
     selectedImage = await api.pageImage(updated.id);
+  }
+
+  async function rotate(clockwise: boolean) {
+    if (!selected) return;
+    cancelCrop();
+    applyEdit(await api.rotatePage(selected.id, clockwise));
+  }
+
+  async function undo() {
+    if (!selected?.canUndo) return;
+    cancelCrop();
+    applyEdit(await api.undoPage(selected.id));
+  }
+
+  // ── ritaglio manuale ─────────────────────────────────────
+  let crop = $state<Rect | null>(null);
+  let cropAspect = $state<number | null>(null); // larghezza/altezza; null = libero
+  const ASPECTS: { label: string; value: number | null }[] = [
+    { label: "Libero", value: null },
+    { label: "3:2", value: 3 / 2 },
+    { label: "4:3", value: 4 / 3 },
+    { label: "1:1", value: 1 },
+    { label: "A4", value: 210 / 297 },
+  ];
+
+  function startCrop() {
+    if (!selected) return;
+    cropAspect = null;
+    crop = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+  }
+
+  function cancelCrop() {
+    crop = null;
+  }
+
+  /** Imposta il rapporto e adatta il riquadro attuale, centrato. */
+  function setAspect(a: number | null) {
+    cropAspect = a;
+    if (!a || !crop || !selected) return;
+    const na = (a * selected.height) / selected.width; // rapporto in coordinate normalizzate
+    let { x, y, w, h } = crop;
+    const cx = x + w / 2, cy = y + h / 2;
+    if (w / h > na) w = h * na;
+    else h = w / na;
+    crop = { x: Math.max(0, cx - w / 2), y: Math.max(0, cy - h / 2), w, h };
+  }
+
+  /** Scambia orizzontale/verticale (3:2 ↔ 2:3). */
+  function flipAspect() {
+    if (cropAspect) setAspect(1 / cropAspect);
+  }
+
+  async function applyCrop() {
+    if (!selected || !crop) return;
+    const r = $state.snapshot(crop);
+    crop = null;
+    applyEdit(await api.cropPage(selected.id, r));
   }
 
   async function remove() {
@@ -250,7 +332,17 @@
 
   function onKey(e: KeyboardEvent) {
     if ((e.target as HTMLElement)?.tagName === "SELECT") return;
-    if (e.code === "Space") {
+    if (crop) {
+      if (e.key === "Enter") applyCrop();
+      else if (e.key === "Escape") cancelCrop();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === "z") {
+      e.preventDefault();
+      undo();
+    } else if ((e.key === "r" || e.key === "R") && selected && !liveView) {
+      startCrop();
+    } else if (e.code === "Space") {
       e.preventDefault();
       scan();
     } else if (e.key === "Escape") {
@@ -333,19 +425,73 @@
   <main class="stage">
     {#if liveView}
       {#if frame}
-        <div class="live">
+        <div class="edit-bar">
+          {#if proc.crop}
+            <span class="bar-note"><Crop size={14} /> Ritaglio applicato a ogni scatto</span>
+            <button class="btn ghost" onclick={() => setProc({ crop: null })}>Rimuovi</button>
+          {:else}
+            <button class="btn ghost" title="Imposta un ritaglio da applicare a tutti gli scatti" onclick={() => setProc({ crop: { x: 0.05, y: 0.05, w: 0.9, h: 0.9 } })}>
+              <Crop size={16} /> Ritaglio fisso
+            </button>
+          {/if}
+        </div>
+        <div class="live with-bar">
           <img src={api.jpeg(frame.data)} alt="Anteprima live" />
+          {#if proc.crop}
+            <CropBox
+              bind:rect={() => proc.crop!, (v) => setProc({ crop: v })}
+              aspect={null}
+              imageWidth={frame.width}
+              imageHeight={frame.height}
+              showSize={false}
+            />
+          {/if}
           <div class="shutter" class:on={shutter}></div>
           <span class="live-badge"><span class="rec"></span> LIVE · {frame.width}×{frame.height}</span>
+        </div>
+      {:else if previewError}
+        <div class="placeholder error">
+          <p><b>Anteprima non disponibile</b></p>
+          <p class="note">{previewError}</p>
+          <button class="btn" onclick={() => startLive(deviceId)}>Riprova</button>
         </div>
       {:else}
         <div class="placeholder">
           <LoaderCircle size={28} class="spin" />
-          <p>Avvio della fotocamera…</p>
+          <p>Avvio di {device?.name ?? "dispositivo"}…</p>
         </div>
       {/if}
     {:else if selectedImage}
-      <img class="page-view" src={api.jpeg(selectedImage)} alt="Pagina selezionata" />
+      {#if selected && !crop}
+        <div class="edit-bar">
+          <button class="btn icon ghost" title="Ruota a sinistra" onclick={() => rotate(false)}><RotateCcw size={16} /></button>
+          <button class="btn icon ghost" title="Ruota a destra" onclick={() => rotate(true)}><RotateCw size={16} /></button>
+          <span class="sep"></span>
+          <button class="btn ghost" title="Ritaglia (R)" onclick={startCrop}><Crop size={16} /> Ritaglia</button>
+          <span class="sep"></span>
+          <button class="btn icon ghost" title="Annulla modifica (⌘Z)" disabled={!selected.canUndo} onclick={undo}><Undo2 size={16} /></button>
+          <button class="btn icon ghost danger" title="Elimina (⌫)" onclick={remove}><Trash size={16} /></button>
+          <span class="sep"></span>
+          <button class="btn ghost" title="Torna all'anteprima (Esc)" onclick={() => select(null)}><Video size={16} /> Live</button>
+        </div>
+      {/if}
+      <div class="page-wrap">
+        <img class="page-view" src={api.jpeg(selectedImage)} alt="Pagina selezionata" />
+        {#if crop && selected}
+          <CropBox bind:rect={crop} aspect={cropAspect} imageWidth={selected.width} imageHeight={selected.height} />
+        {/if}
+      </div>
+      {#if crop}
+        <div class="crop-bar">
+          {#each ASPECTS as a}
+            <button class="chip" class:on={cropAspect === a.value || (a.value && cropAspect && Math.abs(cropAspect - 1 / a.value) < 1e-6)} onclick={() => setAspect(a.value)}>{a.label}</button>
+          {/each}
+          <button class="btn icon ghost" title="Orizzontale / verticale" disabled={!cropAspect || cropAspect === 1} onclick={flipAspect}><ArrowLeftRight size={14} /></button>
+          <span class="sep"></span>
+          <button class="btn" onclick={cancelCrop}>Annulla <kbd class="dark">Esc</kbd></button>
+          <button class="btn primary" onclick={applyCrop}><Crop size={14} /> Ritaglia <kbd>↵</kbd></button>
+        </div>
+      {/if}
     {:else}
       <div class="placeholder"><LoaderCircle size={28} class="spin" /></div>
     {/if}
@@ -452,6 +598,8 @@
           <div class="row">
             <button class="btn icon" title="Ruota a sinistra" onclick={() => rotate(false)}><RotateCcw size={15} /></button>
             <button class="btn icon" title="Ruota a destra" onclick={() => rotate(true)}><RotateCw size={15} /></button>
+            <button class="btn icon" class:on-accent={!!crop} title="Ritaglia" onclick={() => (crop ? cancelCrop() : startCrop())}><Crop size={15} /></button>
+            <button class="btn icon" title="Annulla modifica (⌘Z)" disabled={!selected.canUndo} onclick={undo}><Undo2 size={15} /></button>
             {#if kind !== "film"}
               <button class="btn" disabled={ocrBusy.has(selected.id)} onclick={() => runOcr(selected.id)}>
                 <Type size={14} /> Riconosci testo
@@ -718,6 +866,97 @@
   }
   .page-view {
     background: #fff;
+  }
+  .stage {
+    position: relative;
+  }
+  .page-wrap {
+    position: relative;
+    display: grid;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .btn.ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+  .btn.ghost:hover:not(:disabled) {
+    background: var(--hover, rgb(255 255 255 / 0.06));
+  }
+  /* spazio per la barra degli strumenti sopra la foto */
+  .page-wrap {
+    margin-top: 40px;
+  }
+  .page-wrap .page-view {
+    max-height: calc(100vh - 196px);
+  }
+  .edit-bar {
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    transform: translateX(-50%);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  }
+  .live.with-bar {
+    margin-top: 40px;
+  }
+  .live.with-bar img {
+    max-height: calc(100vh - 196px);
+  }
+  .bar-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    color: var(--muted, #9aa3b2);
+  }
+  .edit-bar .sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--border);
+  }
+  .placeholder.error {
+    max-width: 420px;
+    text-align: center;
+    gap: 10px;
+  }
+  .crop-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  }
+  .crop-bar .sep {
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    background: var(--border);
+  }
+  kbd.dark {
+    border-color: var(--border);
+  }
+  .btn.on-accent {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .shutter {
     position: absolute;

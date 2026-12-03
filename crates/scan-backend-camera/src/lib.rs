@@ -110,8 +110,7 @@ pub struct CameraDevice {
 
 impl CameraDevice {
     fn open_camera(&self) -> Result<Camera> {
-        let req = RequestedFormat::new::<RgbFormat>(RequestedFormatType::AbsoluteHighestResolution);
-        Camera::new(self.index.clone(), req).map_err(|e| {
+        open_with_fallbacks(&self.index, None).map_err(|e| {
             let msg = e.to_string();
             if msg.to_lowercase().contains("permission") || msg.to_lowercase().contains("authori") {
                 ScanError::Backend {
@@ -123,6 +122,35 @@ impl CameraDevice {
             }
         })
     }
+}
+
+/// Apre la fotocamera provando, nell'ordine:
+/// 1. la risoluzione preferita (se indicata);
+/// 2. la risoluzione più alta;
+/// 3. su macOS, il formato già attivo: alcune fotocamere (iPhone via
+///    Continuity) sono bloccate da un processo di sistema e non accettano
+///    cambi di formato, ma funzionano così come sono.
+fn open_with_fallbacks(
+    index: &CameraIndex,
+    preferred: Option<nokhwa::utils::Resolution>,
+) -> std::result::Result<Camera, nokhwa::NokhwaError> {
+    let mut attempts = Vec::new();
+    if let Some(r) = preferred {
+        attempts.push(RequestedFormatType::HighestResolution(r));
+    }
+    attempts.push(RequestedFormatType::AbsoluteHighestResolution);
+    #[cfg(target_os = "macos")]
+    if let Ok(active) = nokhwa_bindings_macos::AVCaptureDevice::new(index).and_then(|d| d.active_format()) {
+        attempts.push(RequestedFormatType::Exact(active));
+    }
+    let mut last_err = None;
+    for t in attempts {
+        match Camera::new(index.clone(), RequestedFormat::new::<RgbFormat>(t)) {
+            Ok(c) => return Ok(c),
+            Err(e) => last_err = Some(e),
+        }
+    }
+    Err(last_err.expect("almeno un tentativo"))
 }
 
 /// Fotogramma dell'anteprima live.
@@ -143,10 +171,7 @@ pub fn run_preview(
     use nokhwa::utils::Resolution;
     let cams = nokhwa::query(ApiBackend::Auto).map_err(err)?;
     let info = cams.iter().find(|c| c.misc() == device_id).ok_or_else(|| ScanError::NotFound(device_id.into()))?;
-    let req = RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(
-        target.0, target.1,
-    )));
-    let mut cam = Camera::new(info.index().clone(), req).map_err(err)?;
+    let mut cam = open_with_fallbacks(info.index(), Some(Resolution::new(target.0, target.1))).map_err(err)?;
     cam.open_stream().map_err(err)?;
     let result = (|| {
         while !cancel.is_cancelled() {

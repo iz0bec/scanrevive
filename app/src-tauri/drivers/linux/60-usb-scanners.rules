@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Regole udev dell'app Scanner: accesso diretto (libusb) allo scanner di
+# diapositive per l'utente seduto alla postazione, senza sudo.
+#
+# Irradio Filmscan e cloni: ponte OmniVision OV534 + sensore OV5621.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="05a9", ATTRS{idProduct}=="1550", MODE="0660", GROUP="plugdev", TAG+="uaccess"

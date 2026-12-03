@@ -97,14 +97,34 @@ scan capture --device diapositive --film color --rotate 90 --crop --dpi 1200 -o 
   XResolution, JFIF density, PNG pHYs). Nomi `Pellicola_AAAA-MM-GG_hh-mm_001.tif`,
   senza mai sovrascrivere file esistenti.
 
+- **Ritaglio fisso (Live)**: "Ritaglio fisso" sopra l'anteprima apre un
+  riquadro; il ritaglio viene ricordato e applicato a ogni scatto (dopo
+  orientamento e ritaglio automatico) finché non lo si rimuove.
+- **Ritaglio di una foto**: selezionata una foto, la barra sopra l'immagine
+  offre ruota, Ritaglia (tasto R; proporzioni libere, 3:2, 4:3, 1:1, A4),
+  annulla (⌘Z, fino a 5 passi) ed elimina.
+- **Scanner per le app di macOS**: con l'app aperta e lo scanner collegato,
+  Acquisizione Immagine e Anteprima (File → Importa da scanner) vedono
+  "Scanner diapositive (Scanner)". Vedi
+  [INSTALLAZIONE.md](INSTALLAZIONE.md#scanner-per-le-app-di-sistema).
+
 ## Da fare
+
+- **Miglioramento delle immagini** (prossimo passo, chiesto il 2026-12-03):
+  nitidezza, riduzione del rumore e della grana, correzione automatica di
+  colore ed esposizione, rimozione di polvere e graffi.
+- **Miglioramento con IA**: super-risoluzione, restauro e pulizia
+  delle foto con modelli di IA.
 
 - Ritaglio: riconoscere anche lo spazio tra fotogrammi dei negativi, che è
   base chiara e non telaietto scuro (oggi a volte resta una striscia sottile).
 - Media di più fotogrammi per ridurre il rumore.
 - Controllo dell'esposizione (`set_brightness`) dall'interfaccia.
 - Pulsanti del dispositivo (endpoint interrupt `0x83`).
-- Windows: associazione di WinUSB.
+- Scanner per le app di sistema anche ad app chiusa (servizio in
+  background) e su Windows/Linux (annuncio Bonjour/Avahi).
+- Windows: provare su un PC reale l'installatore che associa WinUSB
+  (vedi [INSTALLAZIONE.md](INSTALLAZIONE.md)).
 
 ## Licenza
 

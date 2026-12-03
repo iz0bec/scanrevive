@@ -9,3 +9,8 @@ license.workspace = true
 scan-core.workspace = true
 image.workspace = true
 nokhwa = { version = "0.10", features = ["input-native"] }
+
+# Formato attivo della fotocamera, per quelle che non accettano configurazioni
+# (patch locale in vendor/, vedi [patch.crates-io] nel Cargo.toml principale).
+[target.'cfg(target_os = "macos")'.dependencies]
+nokhwa-bindings-macos = "0.2"

@@ -1,5 +1,6 @@
 // Ponte tipizzato verso i comandi Rust (app/src-tauri/src/lib.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export type BackendKind = "Mock" | "Wia" | "Twain" | "ImageCapture" | "Sane" | "Escl" | "Camera" | "NativeUsb";
 export type DeviceKind = "film" | "camera" | "mock";
@@ -10,6 +11,14 @@ export interface Processing {
   orientation: { rotate: 0 | 90 | 180 | 270; mirror: boolean };
   autoCrop: boolean;
   targetDpi: number | null;
+  /** Ritaglio fisso, normalizzato (0..1), applicato a ogni scatto. */
+  crop?: CropRect | null;
+}
+export interface CropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 export type ImageFormat = "tiff" | "jpeg" | "png";
 export type ColorMode = "Color" | "Gray" | "BlackWhite";
@@ -29,6 +38,7 @@ export interface PreviewFrame {
   width: number;
   height: number;
   luma: number;
+  error?: string;
 }
 
 export interface PageMeta {
@@ -39,6 +49,7 @@ export interface PageMeta {
   dpi: number;
   hasText: boolean;
   instant: boolean;
+  canUndo: boolean;
 }
 
 export const listDevices = () => invoke<DeviceInfo[]>("list_devices");
@@ -50,12 +61,26 @@ export function startPreview(deviceId: string, onFrame: (f: PreviewFrame) => voi
 }
 
 export const setProcessing = (processing: Processing) => invoke<void>("set_processing", { processing });
+export const setFilmProcessing = (processing: Processing) => invoke<void>("set_film_processing", { processing });
+
+export interface SystemScanEvent {
+  phase: "start" | "end";
+  restartPreview: boolean;
+  error: string | null;
+}
+/** Scansioni chieste da altre app tramite lo scanner condiviso (eSCL). */
+export const onSystemScan = (cb: (e: SystemScanEvent) => void) =>
+  listen<SystemScanEvent>("escl-scan", (ev) => cb(ev.payload));
+
 export const stopPreview = () => invoke<void>("stop_preview");
 export const capture = (deviceId: string, colorMode: ColorMode) =>
   invoke<PageMeta>("capture", { req: { deviceId, colorMode } });
 export const listPages = () => invoke<PageMeta[]>("list_pages");
 export const pageImage = (id: number) => invoke<string>("page_image", { id });
 export const rotatePage = (id: number, clockwise: boolean) => invoke<PageMeta>("rotate_page", { id, clockwise });
+export const cropPage = (id: number, rect: { x: number; y: number; w: number; h: number }) =>
+  invoke<PageMeta>("crop_page", { id, rect });
+export const undoPage = (id: number) => invoke<PageMeta>("undo_page", { id });
 export const deletePage = (id: number) => invoke<void>("delete_page", { id });
 export const reorderPages = (ids: number[]) => invoke<void>("reorder_pages", { ids });
 export const ocrPage = (id: number, languages: string[]) => invoke<string>("ocr_page", { id, languages });

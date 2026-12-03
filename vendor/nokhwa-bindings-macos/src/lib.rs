@@ -383,6 +383,15 @@ mod internal {
         Ok(out_vec)
     }
 
+    /// PATCH (USB-scanners): elenco dei formati saltando quelli con codifica
+    /// sconosciuta, invece di rendere inutilizzabile l'intera fotocamera.
+    fn known_formats(data: *mut Object) -> Vec<AVCaptureDeviceFormat> {
+        let length = unsafe { NSArray::count(data) };
+        (0..length)
+            .filter_map(|i| AVCaptureDeviceFormat::try_from(unsafe { NSArray::objectAtIndex(data, i) }).ok())
+            .collect()
+    }
+
     fn compare_ns_string(this: *mut Object, other: core_media::NSString) -> bool {
         unsafe {
             let equal: BOOL = msg_send![this, isEqualToString: other];
@@ -402,6 +411,12 @@ mod internal {
             | kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
             | kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange => Some(FrameFormat::YUYV),
             kCMPixelFormat_24RGB => Some(FrameFormat::RAWRGB),
+            // PATCH (USB-scanners): formati non compressi che AVFoundation sa
+            // convertire nel formato di uscita richiesto (setVideoSettings),
+            // come già avviene per 420v/420f. Es. OBS Virtual Camera = 'BGRA'.
+            0x4247_5241 /* 'BGRA' */ | 0x0000_0020 /* 32ARGB */ | 0x3276_7579 /* '2vuy' */ => {
+                Some(FrameFormat::YUYV)
+            }
             _ => None,
         }
     }
@@ -953,9 +968,7 @@ mod internal {
         }
 
         pub fn supported_formats_raw(&self) -> Result<Vec<AVCaptureDeviceFormat>, NokhwaError> {
-            try_ns_arr_to_vec::<AVCaptureDeviceFormat, NokhwaError>(unsafe {
-                msg_send![self.inner, formats]
-            })
+            Ok(known_formats(unsafe { msg_send![self.inner, formats] }))
         }
 
         pub fn supported_formats(&self) -> Result<Vec<CameraFormat>, NokhwaError> {
@@ -1029,10 +1042,19 @@ mod internal {
 
         // thank you ffmpeg
         pub fn set_all(&mut self, descriptor: CameraFormat) -> Result<(), NokhwaError> {
-            self.lock()?;
-            let format_list = try_ns_arr_to_vec::<AVCaptureDeviceFormat, NokhwaError>(unsafe {
-                msg_send![self.inner, formats]
-            })?;
+            if let Err(lock_err) = self.lock() {
+                // PATCH (USB-scanners): alcune fotocamere (es. iPhone via
+                // Continuity, errore -11817) sono bloccate da un processo di
+                // sistema e non accettano configurazioni. Se il formato chiesto
+                // è già quello attivo non serve cambiare nulla.
+                if let Ok(active) = self.active_format() {
+                    if active.resolution() == descriptor.resolution() {
+                        return Ok(());
+                    }
+                }
+                return Err(lock_err);
+            }
+            let format_list = known_formats(unsafe { msg_send![self.inner, formats] });
             let format_description_sel = sel!(formatDescription);
 
             let mut selected_format: *mut Object = std::ptr::null_mut();

@@ -89,7 +89,8 @@ crates/
   scan-backend-camera/ document camera UVC (nokhwa)            ✅ scatto singolo
   scan-backend-filmscan/ driver libusb per scanner diapositive OV534/OV5621  ✅
   scan-cli/           comando `scan`: list, capture, ocr         ✅
-  scan-backend-escl/  eSCL su rete e IPP-USB                    da fare
+  scan-escl/          server eSCL locale: scanner visibile alle app di macOS  ✅ (macOS)
+  scan-backend-escl/  client eSCL su rete e IPP-USB             da fare
   scan-backend-ica/   macOS ImageCaptureCore                    da fare
   scan-backend-wia/   Windows WIA 2.0                           da fare
   scan-backend-sane/  Linux SANE                                da fare
