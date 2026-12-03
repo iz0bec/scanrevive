@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Salvataggio delle immagini in TIFF, JPEG o PNG, con la risoluzione (dpi)
 //! scritta nei metadati: così stampa e fotoritocco conoscono le dimensioni
 //! fisiche reali (per esempio una diapositiva a 1829 dpi misura 36 mm).

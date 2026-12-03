@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! Modello di dominio condiviso da backend, OCR e interfaccia.
 //!
 //! Ogni piattaforma (WIA/TWAIN su Windows, ImageCaptureCore su macOS, SANE su

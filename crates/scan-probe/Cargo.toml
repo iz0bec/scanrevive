@@ -4,6 +4,7 @@ description = "Diagnostica: elenca i dispositivi USB e indica come lo scanner po
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [dependencies]
 nusb = "0.2"

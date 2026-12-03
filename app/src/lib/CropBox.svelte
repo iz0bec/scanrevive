@@ -1,3 +1,8 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+  Questo file fa parte di ScanRevive.
+-->
 <script lang="ts">
   // Riquadro di ritaglio sopra un'immagine. Coordinate normalizzate (0..1),
   // indipendenti dalla scala di visualizzazione. Il rapporto `aspect`

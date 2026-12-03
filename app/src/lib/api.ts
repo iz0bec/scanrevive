@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 // Ponte tipizzato verso i comandi Rust (app/src-tauri/src/lib.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

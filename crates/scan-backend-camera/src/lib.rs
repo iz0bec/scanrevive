@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! Backend per document camera UVC tramite `nokhwa`: AVFoundation su macOS,
 //! Media Foundation su Windows, V4L2 su Linux.
 //!

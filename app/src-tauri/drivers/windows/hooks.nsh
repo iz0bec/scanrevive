@@ -1,4 +1,6 @@
 ﻿; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+; Questo file fa parte di ScanRevive.
 ; Hook del programma di installazione NSIS generato da Tauri.
 ; Dopo la copia dei file associa WinUSB allo scanner di diapositive;
 ; alla disinstallazione rimuove il pacchetto driver e il certificato locale.

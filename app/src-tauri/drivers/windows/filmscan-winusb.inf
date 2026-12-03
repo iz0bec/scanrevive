@@ -1,4 +1,6 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+; Questo file fa parte di ScanRevive.
 ; Associa il driver WinUSB di Windows (incluso nel sistema, firmato Microsoft)
 ; allo scanner di diapositive Irradio Filmscan (OV534 + OV5621), così
 ; ScanRevive puo' parlargli tramite libusb. Nessun file .sys proprio.

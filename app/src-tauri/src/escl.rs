@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Condivisione dello scanner di diapositive con le app di sistema
 //! (Acquisizione Immagine, Anteprima, …) tramite il server eSCL locale.
 //!

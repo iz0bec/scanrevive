@@ -4,6 +4,7 @@ description = "Backend per document camera UVC (AVFoundation / Media Foundation 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [dependencies]
 scan-core.workspace = true

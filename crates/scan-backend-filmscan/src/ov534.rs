@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Bridge OmniVision OV534 e sensore OV5621.
 //!
 //! Protocollo e sequenze di inizializzazione portati dal driver Linux

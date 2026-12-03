@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! `scan` — strumento da riga di comando per provare backend e OCR senza UI.
 //!
 //! ```text

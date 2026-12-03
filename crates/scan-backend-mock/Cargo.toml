@@ -4,6 +4,7 @@ description = "Scanner finto: genera pagine sintetiche per sviluppare UI e pipel
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [dependencies]
 scan-core.workspace = true

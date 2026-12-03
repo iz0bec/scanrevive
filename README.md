@@ -45,3 +45,11 @@ cargo run -p scan-probe     # diagnostica USB: come pilotare lo scanner collegat
 cargo run -p scan-cli -- list                          # dispositivi disponibili
 cargo run -p scan-cli -- capture -o pagina.png --ocr   # scatto + testo + PDF ricercabile
 ```
+
+## Autore
+
+Bartolomeo SANTORO (IZ0BEC) — <sbart64@iz0bec.info>
+
+Copyright (C) 2026 Bartolomeo SANTORO. ScanRevive è software libero:
+puoi ridistribuirlo e/o modificarlo secondo i termini della GNU General
+Public License, versione 3 o successiva.

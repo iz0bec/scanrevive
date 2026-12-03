@@ -6,6 +6,7 @@ members = ["crates/*", "app/src-tauri"]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+authors = ["Bartolomeo SANTORO <sbart64@iz0bec.info>"]
 
 [workspace.dependencies]
 scan-core = { path = "crates/scan-core" }

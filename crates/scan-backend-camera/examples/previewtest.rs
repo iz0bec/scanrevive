@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! Prova l'anteprima di una fotocamera: `cargo run --example previewtest -- <id>`
 use scan_core::CancelToken;
 fn main() {

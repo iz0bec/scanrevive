@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Post-elaborazione delle acquisizioni, comune a tutti i dispositivi.
 //!
 //! Ordine fisso: ritaglio automatico → tipo di pellicola → orientamento →

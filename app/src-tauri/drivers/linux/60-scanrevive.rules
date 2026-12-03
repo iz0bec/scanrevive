@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+# Questo file fa parte di ScanRevive.
 # Regole udev di ScanRevive: accesso diretto (libusb) allo scanner di
 # diapositive per l'utente seduto alla postazione, senza sudo.
 #

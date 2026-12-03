@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Ricostruzione dei fotogrammi dai pacchetti isocroni.
 //!
 //! Ogni payload (al massimo 2040 byte in isocrono) inizia con un'intestazione

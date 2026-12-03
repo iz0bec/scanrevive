@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! Diagnostica dello scanner per diapositive:
 //! `cargo run -p scan-backend-filmscan --example filmtest -- out.png`
 use std::time::{Duration, Instant};

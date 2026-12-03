@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! `cargo run -p scan-probe` — elenca i dispositivi USB e, per ognuno, segnala
 //! gli indizi utili a capire come pilotare uno scanner:
 //!

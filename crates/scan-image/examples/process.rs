@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! `cargo run -p scan-image --example process -- in.png out.jpg [none|positive|color|bw] [rot] [dpi_in] [dpi_out]`
 use scan_image::*;
 fn main() {

@@ -1,4 +1,6 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+# Questo file fa parte di ScanRevive.
 # Installa (o rimuove) l'associazione WinUSB per lo scanner di diapositive.
 # Lo esegue il programma di installazione dell'app, con privilegi di amministratore.
 #

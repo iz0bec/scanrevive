@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Streaming isocrono tramite l'API asincrona di libusb. `rusb` non la
 //! espone in forma sicura, quindi qui si usa `rusb::ffi` direttamente e
 //! tutto l'unsafe resta confinato in questo modulo.

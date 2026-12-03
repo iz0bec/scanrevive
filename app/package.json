@@ -2,6 +2,8 @@
   "name": "scanrevive-ui",
   "private": true,
   "version": "0.1.0",
+  "author": "Bartolomeo SANTORO <sbart64@iz0bec.info>",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",

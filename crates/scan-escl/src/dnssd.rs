@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
 //! Annuncio Bonjour (DNS-SD) del servizio `_uscan._tcp`.
 //!
 //! Su macOS si usa l'API di sistema (`dns_sd.h`, in libSystem), registrando

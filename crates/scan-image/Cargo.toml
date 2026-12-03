@@ -4,6 +4,7 @@ description = "Post-elaborazione: ritaglio automatico, tipo di pellicola, orient
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [dependencies]
 image.workspace = true

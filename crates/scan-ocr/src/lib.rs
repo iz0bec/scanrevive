@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+// Questo file fa parte di ScanRevive.
+
 //! OCR dietro un trait, così da poter affiancare a Tesseract motori nativi
 //! (Apple Vision su macOS, Windows.Media.Ocr su Windows) senza toccare il resto.
 //!

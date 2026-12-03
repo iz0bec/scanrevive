@@ -4,6 +4,7 @@ description = "ScanRevive: applicazione desktop (Tauri 2)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [lib]
 name = "scanrevive_lib"
