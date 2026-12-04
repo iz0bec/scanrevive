@@ -92,3 +92,50 @@ jobs:
             --title "ScanRevive $GITHUB_REF_NAME" \
             --notes-file .github/release-notes.md \
             --prerelease
+
+  # Stessa Release anche sul GitLab dell'autore: i file vanno nel registro dei
+  # pacchetti (scaricabili senza login) e la Release li elenca.
+  # Il tag va pubblicato su entrambi i remote (git push github/gitlab vX.Y.Z).
+  # GITLAB_TOKEN: token del progetto con permesso "api" (scade il 2027-12-03).
+  gitlab:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      GITLAB_URL: https://mygitlab.iz0bec.info
+      GITLAB_PROJECT: "31"
+      GITLAB_PATH: sbart64/scanrevive
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Pubblica la Release su GitLab
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          API="$GITLAB_URL/api/v4/projects/$GITLAB_PROJECT"
+          mkdir up
+          find dist -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} up/ \;
+          (cd up && sha256sum * > SHA256SUMS.txt)
+          links='[]'
+          for f in up/*; do
+            n=$(basename "$f")
+            url="$API/packages/generic/scanrevive/$VER/$n"
+            echo "carico $n"
+            curl --fail-with-body -sS -H "PRIVATE-TOKEN: $GITLAB_TOKEN" --upload-file "$f" "$url"
+            echo
+            links=$(jq -c --arg n "$n" --arg u "$url" '. + [{name: $n, url: $u, direct_asset_path: ("/" + $n), link_type: "package"}]' <<<"$links")
+          done
+          sed "s#https://github.com/$GITHUB_REPOSITORY/blob/main/#$GITLAB_URL/$GITLAB_PATH/-/blob/main/#" .github/release-notes.md > notes.md
+          printf '\nGli installatori sono compilati su GitHub ([Release](https://github.com/%s/releases/tag/%s)). Checksum in `SHA256SUMS.txt`.\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          jq -n --arg tag "$GITHUB_REF_NAME" --arg name "ScanRevive $GITHUB_REF_NAME" --rawfile desc notes.md \
+            --arg ref "$GITHUB_SHA" --argjson links "$links" \
+            '{tag_name: $tag, name: $name, description: $desc, ref: $ref, assets: {links: $links}}' > release.json
+          curl --fail-with-body -sS -X POST -H "PRIVATE-TOKEN: $GITLAB_TOKEN" -H "Content-Type: application/json" \
+            --data @release.json "$API/releases" | jq -r '._links.self'

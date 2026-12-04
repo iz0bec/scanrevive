@@ -46,6 +46,24 @@ cargo run -p scan-cli -- list                          # dispositivi disponibili
 cargo run -p scan-cli -- capture -o pagina.png --ocr   # scatto + testo + PDF ricercabile
 ```
 
+## Pubblicare una versione
+
+1. Aggiornare la versione in `Cargo.toml`, `app/package.json` e
+   `app/src-tauri/tauri.conf.json`, poi fare il commit.
+2. Creare il tag e pubblicarlo su entrambi i remote:
+
+   ```sh
+   git tag -a v0.2.0 -m "ScanRevive 0.2.0"
+   git push github main v0.2.0
+   git push gitlab main v0.2.0
+   ```
+
+Il workflow `.github/workflows/build.yml` compila per macOS, Windows e Linux,
+crea la Release su GitHub e la stessa Release sul GitLab, con i file nel
+registro dei pacchetti e i checksum in `SHA256SUMS.txt`. Il secret
+`GITLAB_TOKEN` (token del progetto GitLab, permesso `api`) scade il
+**2027-12-03**: va rinnovato prima.
+
 ## Autore
 
 Bartolomeo SANTORO (IZ0BEC) — <sbart64@iz0bec.info>
