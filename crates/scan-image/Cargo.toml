@@ -12,3 +12,5 @@ serde.workspace = true
 # Encoder diretti: servono per scrivere la risoluzione (dpi) nei metadati.
 tiff = { version = "0.11", default-features = false, features = ["lzw"] }
 png = "0.18"
+# Filtri di miglioramento in parallelo (anche sull'anteprima dal vivo).
+rayon = "1"

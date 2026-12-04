@@ -17,7 +17,25 @@ export interface Processing {
   targetDpi: number | null;
   /** Ritaglio fisso, normalizzato (0..1), applicato a ogni scatto. */
   crop?: CropRect | null;
+  /** Miglioramenti dell'immagine. */
+  enhance?: Enhance;
 }
+/** Regolazioni: intensità 0..1, correzioni -1..+1. */
+export interface Enhance {
+  enabled: boolean;
+  autoColor: boolean;
+  autoLevels: boolean;
+  exposure: number;
+  contrast: number;
+  saturation: number;
+  denoise: number;
+  sharpen: number;
+  dust: number;
+}
+export const ENHANCE_OFF: Enhance = {
+  enabled: false, autoColor: false, autoLevels: false,
+  exposure: 0, contrast: 0, saturation: 0, denoise: 0, sharpen: 0, dust: 0,
+};
 export interface CropRect {
   x: number;
   y: number;
@@ -84,6 +102,9 @@ export const pageImage = (id: number) => invoke<string>("page_image", { id });
 export const rotatePage = (id: number, clockwise: boolean) => invoke<PageMeta>("rotate_page", { id, clockwise });
 export const cropPage = (id: number, rect: { x: number; y: number; w: number; h: number }) =>
   invoke<PageMeta>("crop_page", { id, rect });
+export const autoEnhance = (film: FilmType) => invoke<Enhance>("auto_enhance", { film });
+export const enhancePage = (id: number, enhance: Enhance, film: FilmType) =>
+  invoke<PageMeta>("enhance_page", { id, enhance, film });
 export const undoPage = (id: number) => invoke<PageMeta>("undo_page", { id });
 export const deletePage = (id: number) => invoke<void>("delete_page", { id });
 export const reorderPages = (ids: number[]) => invoke<void>("reorder_pages", { ids });

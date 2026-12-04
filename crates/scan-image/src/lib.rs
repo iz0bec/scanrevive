@@ -4,11 +4,15 @@
 //! Post-elaborazione delle acquisizioni, comune a tutti i dispositivi.
 //!
 //! Ordine fisso: ritaglio automatico → tipo di pellicola → orientamento →
-//! ricampionamento ai dpi richiesti. Il ritaglio va per primo perché i
+//! ritaglio fisso → miglioramenti → ricampionamento ai dpi richiesti →
+//! nitidezza. Il ritaglio va per primo perché i
 //! livelli della pellicola si calcolano solo sull'immagine utile, non sul
 //! telaietto nero né sul fotogramma adiacente.
 
+pub mod enhance;
 pub mod export;
+
+pub use enhance::Enhance;
 
 use image::{DynamicImage, GenericImageView, GrayImage, RgbImage, imageops::FilterType};
 use serde::{Deserialize, Serialize};
@@ -47,6 +51,9 @@ pub struct Processing {
     /// orientamento e ritaglio automatico.
     #[serde(default)]
     pub crop: Option<NormRect>,
+    /// Miglioramenti (polvere, rumore, colore, nitidezza…).
+    #[serde(default)]
+    pub enhance: Enhance,
 }
 
 /// Rettangolo normalizzato (0..1) rispetto all'immagine.
@@ -79,10 +86,12 @@ pub fn process(img: DynamicImage, dpi: u32, p: &Processing) -> (DynamicImage, u3
     if let Some(c) = p.crop {
         img = crop_normalized(&img, c.x, c.y, c.w, c.h);
     }
-    match p.target_dpi {
+    img = enhance::enhance(img, &p.enhance, p.film);
+    let (img, dpi) = match p.target_dpi {
         Some(t) if t > 0 && t < dpi => (resample(&img, dpi, t), t),
         _ => (img, dpi),
-    }
+    };
+    (enhance::sharpen(img, &p.enhance), dpi)
 }
 
 /// Elaborazione senza ritaglio: l'immagine resta il fotogramma intero del
@@ -92,7 +101,8 @@ pub fn process(img: DynamicImage, dpi: u32, p: &Processing) -> (DynamicImage, u3
 pub fn process_full_frame(img: DynamicImage, p: &Processing) -> DynamicImage {
     let reference = if p.auto_crop { detect_frame(&img) } else { None };
     let img = apply_film_ref(img, p.film, reference);
-    orient(img, p.orientation)
+    let img = enhance::enhance(orient(img, p.orientation), &p.enhance, p.film);
+    enhance::sharpen(img, &p.enhance)
 }
 
 // ───────────────────────────── orientamento ─────────────────────────────

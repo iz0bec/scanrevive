@@ -447,7 +447,24 @@ fn crop_page(id: u32, rect: NormRect, state: State<'_, AppState>) -> CmdResult<P
     })
 }
 
-/// Annulla l'ultima modifica (ritaglio o rotazione).
+/// Valori automatici del pulsante "Migliora" per il tipo di originale.
+#[tauri::command]
+fn auto_enhance(film: scan_image::FilmType) -> scan_image::Enhance {
+    scan_image::Enhance::auto(film)
+}
+
+/// Applica i miglioramenti a una foto già acquisita (annullabile).
+#[tauri::command]
+fn enhance_page(id: u32, enhance: scan_image::Enhance, film: scan_image::FilmType, state: State<'_, AppState>) -> CmdResult<PageMeta> {
+    let enhance = scan_image::Enhance { enabled: true, ..enhance };
+    with_page(&state, id, |p| {
+        let img = scan_image::enhance::enhance(p.image.clone(), &enhance, film);
+        p.edit(scan_image::enhance::sharpen(img, &enhance));
+        meta(p)
+    })
+}
+
+/// Annulla l'ultima modifica (ritaglio, rotazione o miglioramento).
 #[tauri::command]
 fn undo_page(id: u32, state: State<'_, AppState>) -> CmdResult<PageMeta> {
     with_page(&state, id, |p| {
@@ -580,6 +597,8 @@ pub fn run() {
             page_image,
             list_pages,
             crop_page,
+            auto_enhance,
+            enhance_page,
             undo_page,
             rotate_page,
             delete_page,

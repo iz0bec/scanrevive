@@ -27,6 +27,7 @@ pub fn default_film_processing() -> Processing {
         auto_crop: true,
         target_dpi: None,
         crop: None,
+        enhance: Default::default(),
     }
 }
 

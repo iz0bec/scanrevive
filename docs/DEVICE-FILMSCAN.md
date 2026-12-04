@@ -66,14 +66,38 @@ canale per canale si ottiene un positivo corretto.
 
 ## Elaborazione (`crates/scan-image`)
 
-Ordine fisso: ritaglio → tipo di pellicola → orientamento → risoluzione. È
-applicata sia all'anteprima live sia allo scatto.
+Ordine fisso: ritaglio → tipo di pellicola → orientamento → ritaglio fisso
+→ miglioramenti → risoluzione → nitidezza. È applicata sia all'anteprima
+live sia allo scatto.
 
 | Impostazione | Valori | Note |
 |---|---|---|
 | Pellicola | Diapositiva, Negativo colore, Negativo B/N | Negativo colore: inversione e livelli per canale ai percentili 0,5%–99,5%, che neutralizzano la maschera arancione. Diapositiva: livelli sulla luminanza, colori originali invariati |
 | Inquadratura | rotazione a passi di 90°, specchiatura, ritaglio automatico | Il ritaglio trova la finestra chiara più ampia tra le zone scure del telaietto (profili di righe e colonne) |
 | Risoluzione | massima (circa 1829 dpi) oppure 1200, 900, 600, 300 dpi | Ricampionamento Lanczos dall'acquisizione piena: il sensore ha una sola modalità nota |
+| Migliora | interruttore con valori automatici, più cursori | Vedi sotto |
+
+### Miglioramenti (`scan_image::enhance`)
+
+L'interruttore **Migliora l'immagine** accende valori automatici adatti
+all'originale (`Enhance::auto`); i cursori li regolano e l'effetto si vede
+subito nell'anteprima dal vivo. "Applica a questa foto" li applica a una foto
+già acquisita (annullabile con ⌘Z).
+
+| Regolazione | Come funziona |
+|---|---|
+| Colore automatico | Ogni canale tra i suoi percentili 0,3%–99,7%, con guadagno limitato (non stravolge tramonti e luce calda) |
+| Luci e ombre automatiche | Nero e bianco dalla luminanza, mezzitoni verso un valore medio; stessa curva sui tre canali |
+| Esposizione, contrasto, saturazione | ±1 stop; curva a S; miscela con la luminanza |
+| Rumore e grana | Guided filter: leggero sulla luminanza (bordi conservati), più deciso sul colore |
+| Polvere e graffi | Chiusura/apertura morfologica: spariscono solo le macchie più piccole della finestra e più contrastate della soglia. Scure sulle diapositive, chiare sui negativi |
+| Nitidezza | Maschera di contrasto sulla luminanza, con soglia per non accentuare la grana; dopo il ricampionamento |
+
+Tutti i filtri costano O(pixel) qualunque sia il raggio e lavorano in
+parallelo (rayon); i raggi si adattano alla dimensione dell'immagine.
+Misurato: 0,10 s su un fotogramma da 2,7 MP, 0,14 s su una pagina da 5,8 MP.
+Preset automatico per la pellicola: polvere 35%, rumore 40%, nitidezza 30%
+(+12% di saturazione sulle diapositive); sui documenti niente polvere.
 
 Valori predefiniti per lo scanner di pellicola: negativo colore, 90°,
 ritaglio attivo, risoluzione massima. L'app ricorda le impostazioni per tipo
@@ -82,7 +106,7 @@ di dispositivo.
 CLI:
 
 ```sh
-scan capture --device diapositive --film color --rotate 90 --crop --dpi 1200 -o foto.jpg
+scan capture --device diapositive --film color --rotate 90 --crop --dpi 1200 --migliora -o foto.jpg
 ```
 
 ## Scatto e salvataggio
@@ -110,11 +134,11 @@ scan capture --device diapositive --film color --rotate 90 --crop --dpi 1200 -o 
 
 ## Da fare
 
-- **Miglioramento delle immagini** (prossimo passo, chiesto il 2026-12-03):
-  nitidezza, riduzione del rumore e della grana, correzione automatica di
-  colore ed esposizione, rimozione di polvere e graffi.
-- **Miglioramento con IA**: super-risoluzione, restauro e pulizia
-  delle foto con modelli di IA.
+- **Miglioramento con IA** (prossimo passo): super-risoluzione, restauro e
+  pulizia delle foto con modelli di IA, **solo in locale** (scelta
+  dell'utente: le foto non lasciano il computer).
+- Polvere: puntini piccoli e poco contrastati su fondi chiari restano con il
+  preset automatico; filamenti sottili e poco contrastati non vengono tolti.
 
 - Ritaglio: riconoscere anche lo spazio tra fotogrammi dei negativi, che è
   base chiara e non telaietto scuro (oggi a volte resta una striscia sottile).

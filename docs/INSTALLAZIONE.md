@@ -21,6 +21,15 @@ Apri il `.dmg` e trascina **ScanRevive** in Applicazioni. L'app è firmata in mo
 macOS la blocca: tasto destro sull'app → **Apri** → **Apri**. Alla prima
 anteprima macOS chiede il permesso per la fotocamera (document camera).
 
+Il permesso vale solo se l'app è firmata con l'autorizzazione
+`com.apple.security.device.camera` (file `app/src-tauri/Entitlements.plist`).
+Senza, l'app avviata da Applicazioni non vede le fotocamere, mentre
+l'eseguibile avviato dal Terminale sì, perché eredita il permesso del
+Terminale. Se la richiesta non compare o l'accesso è stato negato:
+Impostazioni di Sistema → Privacy e sicurezza → Fotocamera, oppure
+`tccutil reset Camera dev.scanrevive.app` e riavviare l'app. Ogni nuova
+compilazione con firma *ad hoc* può far chiedere di nuovo il permesso.
+
 ## Windows
 
 Il programma di installazione chiede i privilegi di amministratore (installa

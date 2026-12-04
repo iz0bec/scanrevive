@@ -8,7 +8,7 @@
   import { open, save } from "@tauri-apps/plugin-dialog";
   import {
     Camera, Check, Copy, FileDown, FlipHorizontal2, LoaderCircle, RotateCcw, RotateCw,
-    ArrowLeftRight, Crop, ImageDown, ScanLine, Trash, Type, Undo2, Video,
+    ArrowLeftRight, Crop, ImageDown, ScanLine, Sparkles, Trash, Type, Undo2, Video,
   } from "@lucide/svelte";
   import * as api from "./lib/api";
   import CropBox, { type Rect } from "./lib/CropBox.svelte";
@@ -38,7 +38,7 @@
   let shutter = $state(false);
   let previewError = $state(""); // lampo visivo allo scatto
 
-  let busy = $state<"" | "capture" | "export">("");
+  let busy = $state<"" | "capture" | "export" | "enhance">("");
   let message = $state<{ kind: "info" | "ok" | "error"; text: string } | null>(null);
   let panelTab = $state<"settings" | "text">("settings");
 
@@ -48,9 +48,9 @@
 
   // ── elaborazione: un insieme di impostazioni per tipo di dispositivo ──
   const DEFAULTS: Record<DeviceKind, Processing> = {
-    film: { film: "ColorNegative", orientation: { rotate: 90, mirror: false }, autoCrop: true, targetDpi: null, crop: null },
-    camera: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: 300, crop: null },
-    mock: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: null, crop: null },
+    film: { film: "ColorNegative", orientation: { rotate: 90, mirror: false }, autoCrop: true, targetDpi: null, crop: null, enhance: api.ENHANCE_OFF },
+    camera: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: 300, crop: null, enhance: api.ENHANCE_OFF },
+    mock: { film: "None", orientation: { rotate: 0, mirror: false }, autoCrop: false, targetDpi: null, crop: null, enhance: api.ENHANCE_OFF },
   };
   function loadProcessing(): Record<DeviceKind, Processing> {
     try {
@@ -74,6 +74,40 @@
   function setProc(patch: Partial<Processing>) {
     procByKind[kind] = { ...proc, ...patch };
   }
+  // ── miglioramenti ──
+  const enh = $derived<api.Enhance>({ ...api.ENHANCE_OFF, ...(proc.enhance ?? {}) });
+  function setEnh(patch: Partial<api.Enhance>) {
+    setProc({ enhance: { ...enh, ...patch } });
+  }
+  /** Accende con i valori automatici, se non ci sono già regolazioni. */
+  async function toggleEnhance(on: boolean) {
+    const untouched = !enh.autoColor && !enh.autoLevels && !enh.denoise && !enh.sharpen && !enh.dust
+      && !enh.exposure && !enh.contrast && !enh.saturation;
+    if (on && untouched) setProc({ enhance: await api.autoEnhance(proc.film) });
+    else setEnh({ enabled: on });
+  }
+  async function resetEnhance() {
+    setProc({ enhance: await api.autoEnhance(proc.film) });
+  }
+  const SLIDERS: { key: "exposure" | "contrast" | "saturation" | "denoise" | "sharpen" | "dust"; label: string; min: number }[] = [
+    { key: "exposure", label: "Esposizione", min: -1 },
+    { key: "contrast", label: "Contrasto", min: -1 },
+    { key: "saturation", label: "Saturazione", min: -1 },
+    { key: "denoise", label: "Rumore e grana", min: 0 },
+    { key: "sharpen", label: "Nitidezza", min: 0 },
+    { key: "dust", label: "Polvere e graffi", min: 0 },
+  ];
+  const fmt = (v: number, min: number) => (min < 0 && v > 0 ? "+" : "") + Math.round(v * 100);
+  async function enhanceSelected() {
+    if (!selected || busy) return;
+    busy = "enhance";
+    try {
+      applyEdit(await api.enhancePage(selected.id, $state.snapshot(enh), proc.film));
+    } finally {
+      busy = "";
+    }
+  }
+
   function rotateView(delta: 90 | -90) {
     const r = (((proc.orientation.rotate + delta) % 360) + 360) % 360;
     setProc({ orientation: { ...proc.orientation, rotate: r as 0 | 90 | 180 | 270 } });
@@ -541,6 +575,44 @@
             Ritaglio automatico del fotogramma
           </label>
         {/if}
+      </section>
+
+      <section>
+        <h3>Migliora</h3>
+        <label class="switch">
+          <input type="checkbox" checked={enh.enabled} onchange={(e) => toggleEnhance(e.currentTarget.checked)} />
+          <span class="track"><span class="knob"></span></span>
+          <Sparkles size={14} /> Migliora l'immagine
+        </label>
+        {#if enh.enabled}
+          <div class="enh-autos">
+            <label class="check"><input type="checkbox" checked={enh.autoColor} onchange={(e) => setEnh({ autoColor: e.currentTarget.checked })} /> Colore automatico</label>
+            <label class="check"><input type="checkbox" checked={enh.autoLevels} onchange={(e) => setEnh({ autoLevels: e.currentTarget.checked })} /> Luci e ombre automatiche</label>
+          </div>
+          {#each SLIDERS as sl}
+            <div class="slider">
+              <div class="slider-head">
+                <span>{sl.label}</span>
+                <span class="val">{fmt(enh[sl.key], sl.min)}</span>
+              </div>
+              <input
+                type="range" min={sl.min} max="1" step="0.05" value={enh[sl.key]}
+                title="Doppio clic per azzerare"
+                oninput={(e) => setEnh({ [sl.key]: Number(e.currentTarget.value) })}
+                ondblclick={() => setEnh({ [sl.key]: 0 })}
+              />
+            </div>
+          {/each}
+          <div class="row enh-actions">
+            <button class="btn" onclick={resetEnhance}>Valori automatici</button>
+            {#if selected}
+              <button class="btn" disabled={!!busy} onclick={enhanceSelected} title="Applica queste regolazioni alla foto selezionata (annullabile)">
+                Applica a {kind === "film" ? "questa foto" : "questa pagina"}
+              </button>
+            {/if}
+          </div>
+        {/if}
+        <p class="note">Si vede subito nell'anteprima dal vivo e vale per i prossimi scatti.</p>
       </section>
 
       <section>
@@ -1143,6 +1215,44 @@
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--accent);
+  }
+  .enh-autos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 4px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .check input {
+    accent-color: var(--accent);
+  }
+  .slider {
+    margin-top: 10px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .slider-head .val {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .slider input {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .enh-actions {
+    margin-top: 12px;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .switch.spaced {
     margin-top: 12px;

@@ -83,6 +83,9 @@ struct ProcArgs {
     /// Ritaglio automatico del fotogramma (pellicola)
     #[arg(long)]
     crop: bool,
+    /// Miglioramenti automatici (polvere, rumore, colore, nitidezza)
+    #[arg(long)]
+    migliora: bool,
     /// dpi di uscita (sotto la risoluzione nativa)
     #[arg(long)]
     dpi: Option<u32>,
@@ -107,6 +110,7 @@ impl ProcArgs {
             auto_crop: self.crop,
             target_dpi: self.dpi,
             crop: None,
+            enhance: if self.migliora { scan_image::Enhance::auto(film) } else { Default::default() },
         })
     }
 }

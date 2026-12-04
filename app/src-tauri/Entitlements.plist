@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Copyright (C) 2026 Bartolomeo SANTORO <sbart64@iz0bec.info>
+  Questo file fa parte di ScanRevive.
+
+  Autorizzazioni dell'app su macOS. Con il runtime protetto, senza
+  device.camera il sistema nega in silenzio l'accesso alle fotocamere
+  quando l'app è avviata dal Finder (dal Terminale funziona perché eredita
+  il permesso del Terminale). device.usb serve al driver libusb dello
+  scanner per diapositive.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.usb</key>
+	<true/>
+</dict>
+</plist>
